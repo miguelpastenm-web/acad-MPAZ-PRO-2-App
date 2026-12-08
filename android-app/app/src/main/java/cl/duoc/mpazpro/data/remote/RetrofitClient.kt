@@ -11,6 +11,7 @@ object RetrofitClient {
 
     private const val URL_RESULTADOS = "http://10.0.2.2:9081/"
     private const val URL_CONTENIDOS = "http://10.0.2.2:9082/"
+    private const val URL_USUARIOS = "http://10.0.2.2:9083/"
 
     private const val URL_DOG_CEO = "https://dog.ceo/"
 
@@ -24,6 +25,9 @@ object RetrofitClient {
 
     /** ms-contenidos (puerto 9082) */
     val contenidos: Retrofit by lazy { crear(URL_CONTENIDOS) }
+
+    /** ms-usuarios (puerto 9083) */
+    val usuarios: Retrofit by lazy { crear(URL_USUARIOS) }
 
     val dogCeo: Retrofit by lazy { crear(URL_DOG_CEO) }
 }
