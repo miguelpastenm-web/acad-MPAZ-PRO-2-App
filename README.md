@@ -279,12 +279,13 @@ El botón **Escuchar Instrucción** usa Text-to-Speech de Android cuando el moto
 
 ## Microservicios y configuración del emulador
 
-Los dos servicios son aplicaciones Spring Boot 3 (Java 17), cada uno con su propia base MySQL en Docker (el perfil `h2` permite ejecutarlos sin Docker). El código y los contratos están en [`backend/`](backend/) (ver [backend/README.md](backend/README.md)).
+Los tres servicios son aplicaciones Spring Boot 3 (Java 17), cada uno con su propia base MySQL en Docker (el perfil `h2` permite ejecutarlos sin Docker). El código y los contratos están en [`backend/`](backend/) (ver [backend/README.md](backend/README.md)).
 
 | Servicio | URL base en el emulador | Rutas que consume Android |
 |---|---|---|
 | `ms-resultados` | `http://10.0.2.2:9081/` | `/api/resultados` (GET y POST), `/api/resultados/{id}` (GET, PUT y DELETE) y `/api/resultados/aprobacion?estudianteId&oaId` (GET). El listado admite `estudianteId` u `oaId` como filtros. |
 | `ms-contenidos` | `http://10.0.2.2:9082/` | `/api/objetivos` y `/api/actividades` (GET y POST), y sus rutas `/{id}` (GET, PUT y DELETE). El listado de actividades admite el filtro `oaId`. |
+| `ms-usuarios` | `http://10.0.2.2:9083/` | `/api/auth/registro`, `/api/auth/login`, `/api/auth/recuperar` y `/api/auth/restablecer` (POST); `/api/usuarios` y `/api/usuarios/{id}` (perfil y gestión de cuentas); `/api/vinculos` (bandeja de la UTP) y `/api/usuarios/{apoderadoId}/estudiantes`. Detalle en [backend/README.md](backend/README.md). |
 
 Las URL están definidas en `android-app/app/src/main/java/cl/duoc/mpazpro/data/remote/RetrofitClient.kt`. En el emulador estándar, `10.0.2.2` apunta al equipo anfitrión. En un teléfono físico conectado a la misma red, sustituye `10.0.2.2` por la IP del anfitrión en las dos URL locales y recompila. El manifiesto declara el permiso `INTERNET` y permite el tráfico HTTP de desarrollo.
 
@@ -304,7 +305,14 @@ cd backend/ms-contenidos
 ./mvnw spring-boot:run
 ```
 
-Para usar MySQL, levanta primero las bases desde `backend/` con `docker compose up -d` y luego arranca los dos servicios. Para usar H2 sin Docker, agrega `-Dspring-boot.run.profiles=h2` al comando de cada servicio.
+Terminal de usuarios (9083)
+
+```bash
+cd backend/ms-usuarios
+./mvnw spring-boot:run
+```
+
+Para usar MySQL, levanta primero las bases desde `backend/` con `docker compose up -d` y luego arranca los tres servicios. Al iniciar con la base vacía, `ms-usuarios` crea un usuario de prueba por rol (`utp@mpaz.cl`, `docente@mpaz.cl`, `estudiante@mpaz.cl` y `apoderado@mpaz.cl`, todos con la contraseña `Mpaz2026`). Para usar H2 sin Docker, agrega `-Dspring-boot.run.profiles=h2` al comando de cada servicio.
 
 Con `ms-contenidos` en marcha, carga objetivos y actividades de ejemplo (datos ficticios, 3 objetivos por asignatura, autorizados con 2 actividades cada uno; queda 1 en borrador por asignatura, salvo Ciencias Naturales, que tiene los 3 autorizados). El script no repite la carga si el catálogo ya tiene objetivos:
 
@@ -352,7 +360,8 @@ MPAZ-PRO-2-App/
 │       └── src/androidTest/          Pruebas instrumentadas
 ├── backend/                  Microservicios Spring Boot y docker-compose.yml
 │   ├── ms-contenidos/        Objetivos y actividades (puerto 9082)
-│   └── ms-resultados/        Resultados y aprobación (puerto 9081)
+│   ├── ms-resultados/        Resultados y aprobación (puerto 9081)
+│   └── ms-usuarios/          Usuarios, roles, login y vínculos de apoderados (puerto 9083)
 ├── docs/                     Capturas, evidencias y script de datos de ejemplo
 └── release/                  APK firmado
 ```

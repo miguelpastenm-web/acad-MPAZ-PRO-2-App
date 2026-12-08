@@ -36,6 +36,25 @@ services:
       timeout: 5s
       retries: 20
 
+  db-usuarios:
+    image: mysql:8.4
+    container_name: mpaz-db-usuarios
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root2026}
+      MYSQL_DATABASE: usuariosdb
+      MYSQL_USER: ${DB_USER:-mpaz}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-mpaz2026}
+    ports:
+      - "3309:3306"
+    volumes:
+      - usuarios-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-root2026}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   resultados-data:
   contenidos-data:
+  usuarios-data:
