@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.VisualTransformation
 
 /**
  * Campo de texto reutilizable con soporte nativo de validacion visual
@@ -34,7 +35,8 @@ fun CustomValidatedField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     singleLine: Boolean = true,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
     val isError = errorMessage != null
 
@@ -49,6 +51,7 @@ fun CustomValidatedField(
             singleLine = singleLine,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             leadingIcon = leadingIcon?.let {
                 { Icon(imageVector = it, contentDescription = null) }
             },

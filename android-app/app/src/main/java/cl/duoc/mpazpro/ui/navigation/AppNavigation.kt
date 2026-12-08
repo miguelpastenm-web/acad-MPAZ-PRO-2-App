@@ -1,30 +1,23 @@
 package cl.duoc.mpazpro.ui.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -32,26 +25,71 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import cl.duoc.mpazpro.data.local.preferences.SesionManager
+import cl.duoc.mpazpro.data.local.preferences.SesionStore
+import cl.duoc.mpazpro.ui.screens.auth.LoginScreen
+import cl.duoc.mpazpro.ui.screens.auth.PerfilScreen
+import cl.duoc.mpazpro.ui.screens.auth.RecuperarPasswordScreen
+import cl.duoc.mpazpro.ui.screens.auth.RegistroScreen
 import cl.duoc.mpazpro.ui.screens.student.ProfileCameraScreen
 import cl.duoc.mpazpro.ui.screens.student.StudentActivityScreen
 import cl.duoc.mpazpro.ui.screens.student.StudentHomeScreen
 import cl.duoc.mpazpro.ui.screens.teacher.DocenteInicioScreen
 import cl.duoc.mpazpro.ui.screens.teacher.ExportReportScreen
 import cl.duoc.mpazpro.ui.screens.teacher.ObjetivosAprendizajeScreen
-import cl.duoc.mpazpro.ui.screens.utp.UtpInicioScreen
 import cl.duoc.mpazpro.ui.screens.teacher.TeacherFormScreen
+import cl.duoc.mpazpro.ui.screens.utp.UtpInicioScreen
+import cl.duoc.mpazpro.ui.theme.FondoInstitucional
+import cl.duoc.mpazpro.viewmodel.auth.AuthViewModel
+import cl.duoc.mpazpro.viewmodel.auth.EstadoSesion
+import cl.duoc.mpazpro.viewmodel.auth.PerfilViewModel
 
 /**
- * Grafo centralizado de navegacion con transiciones fluidas
+ * Grafo centralizado de navegacion con transiciones fluidas.
+ *
+ * La primera pantalla depende de la sesión guardada: sin sesión se abre el login y con
+ * sesión se abre directamente el inicio del usuario (usuario.rutaInicio()).
  */
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val contexto = LocalContext.current.applicationContext
+    val sesionStore: SesionStore = remember { SesionManager(contexto) }
+    val authViewModel: AuthViewModel = viewModel(
+        factory = viewModelFactory { initializer { AuthViewModel(sesionStore) } }
+    )
+    val sesion by authViewModel.sesion.collectAsStateWithLifecycle()
+
+    if (sesion == EstadoSesion.Cargando) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(FondoInstitucional),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    // Se calcula una sola vez: el NavHost no admite cambiar su destino inicial.
+    val inicio = remember {
+        (sesion as? EstadoSesion.Activa)?.usuario?.rutaInicio() ?: AppScreens.Login.route
+    }
+    val cerrarSesion: () -> Unit = {
+        authViewModel.cerrarSesion {
+            navController.navigate(AppScreens.Login.route) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+        }
+    }
+    val abrirPerfil: () -> Unit = { navController.navigate(AppScreens.Perfil.route) }
+
     NavHost(
         navController = navController,
-        startDestination = AppScreens.InicioRol.route,
+        startDestination = inicio,
         modifier = modifier,
         enterTransition = {
             fadeIn(animationSpec = tween(300)) + slideIntoContainer(
@@ -78,31 +116,84 @@ fun AppNavigation(
             )
         }
     ) {
-        composable(AppScreens.InicioRol.route) {
-            RoleSelectionPlaceholderScreen(
-                onNavigateToUtp = { navController.navigate(AppScreens.InicioUtp.route) },
-                onNavigateToTeacher = { navController.navigate(AppScreens.InicioDocente.route) },
-                onNavigateToStudent = { navController.navigate(AppScreens.HomeEstudiante.route) }
-            )
-        }
-        utpGraph(navController)
-        docenteGraph(navController)
-        estudianteGraph(navController)
+        cuentaGraph(navController, authViewModel, sesionStore, cerrarSesion)
+        utpGraph(abrirPerfil, cerrarSesion)
+        docenteGraph(navController, abrirPerfil, cerrarSesion)
+        estudianteGraph(navController, abrirPerfil, cerrarSesion)
     }
 }
 
+/** Login, registro de apoderado, recuperación de contraseña y perfil. */
+private fun NavGraphBuilder.cuentaGraph(
+    navController: NavHostController,
+    authViewModel: AuthViewModel,
+    sesionStore: SesionStore,
+    cerrarSesion: () -> Unit
+) {
+    composable(AppScreens.Login.route) {
+        LoginScreen(
+            viewModel = authViewModel,
+            onIngresar = { usuario ->
+                // Polimorfismo: cada subclase de Usuario sabe cuál es su pantalla de inicio.
+                navController.navigate(usuario.rutaInicio()) {
+                    popUpTo(AppScreens.Login.route) { inclusive = true }
+                }
+            },
+            onRegistro = { navController.navigate(AppScreens.Registro.route) },
+            onRecuperar = { navController.navigate(AppScreens.RecuperarPassword.route) }
+        )
+    }
+    composable(AppScreens.Registro.route) {
+        RegistroScreen(onBack = { navController.popBackStack() })
+    }
+    composable(AppScreens.RecuperarPassword.route) {
+        RecuperarPasswordScreen(onBack = { navController.popBackStack() })
+    }
+    composable(AppScreens.Perfil.route) {
+        PerfilDestino(sesionStore, navController, onBack = { navController.popBackStack() }, cerrarSesion)
+    }
+    // El inicio del apoderado (progreso de sus estudiantes) llega en el siguiente PR;
+    // por ahora abre su perfil.
+    composable(AppScreens.InicioApoderado.route) {
+        PerfilDestino(sesionStore, navController, onBack = null, cerrarSesion)
+    }
+}
+
+@Composable
+private fun PerfilDestino(
+    sesionStore: SesionStore,
+    navController: NavHostController,
+    onBack: (() -> Unit)?,
+    cerrarSesion: () -> Unit
+) {
+    val perfilViewModel: PerfilViewModel = viewModel(
+        factory = viewModelFactory { initializer { PerfilViewModel(sesionStore) } }
+    )
+    PerfilScreen(
+        viewModel = perfilViewModel,
+        onBack = onBack,
+        onCerrarSesion = cerrarSesion,
+        onFotoCredencial = { navController.navigate(AppScreens.PerfilCamara.route) }
+    )
+}
+
 /** Rutas del perfil UTP. */
-private fun NavGraphBuilder.utpGraph(navController: NavHostController) {
+private fun NavGraphBuilder.utpGraph(abrirPerfil: () -> Unit, cerrarSesion: () -> Unit) {
     composable(AppScreens.InicioUtp.route) {
-        UtpInicioScreen(onBack = { navController.popBackStack() })
+        UtpInicioScreen(onPerfil = abrirPerfil, onCerrarSesion = cerrarSesion)
     }
 }
 
 /** Rutas del perfil docente. */
-private fun NavGraphBuilder.docenteGraph(navController: NavHostController) {
+private fun NavGraphBuilder.docenteGraph(
+    navController: NavHostController,
+    abrirPerfil: () -> Unit,
+    cerrarSesion: () -> Unit
+) {
     composable(AppScreens.InicioDocente.route) {
         DocenteInicioScreen(
-            onBack = { navController.popBackStack() },
+            onPerfil = abrirPerfil,
+            onCerrarSesion = cerrarSesion,
             onParametros = { asignaturaId ->
                 navController.navigate(AppScreens.FormularioDocente.createRoute(asignaturaId))
             },
@@ -138,10 +229,15 @@ private fun NavGraphBuilder.docenteGraph(navController: NavHostController) {
 }
 
 /** Rutas del perfil estudiante. */
-private fun NavGraphBuilder.estudianteGraph(navController: NavHostController) {
+private fun NavGraphBuilder.estudianteGraph(
+    navController: NavHostController,
+    abrirPerfil: () -> Unit,
+    cerrarSesion: () -> Unit
+) {
     composable(AppScreens.HomeEstudiante.route) {
         StudentHomeScreen(
-            onBack = { navController.popBackStack() },
+            onPerfil = abrirPerfil,
+            onCerrarSesion = cerrarSesion,
             onSelectMateria = { oaId ->
                 navController.navigate(AppScreens.ActividadesEstudiante.createRoute(oaId))
             },
@@ -169,237 +265,3 @@ private fun NavGraphBuilder.estudianteGraph(navController: NavHostController) {
         )
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-
-@Composable
-private fun RoleSelectionPlaceholderScreen(
-    onNavigateToUtp: () -> Unit,
-    onNavigateToTeacher: () -> Unit,
-    onNavigateToStudent: () -> Unit
-) {
-    val azulOscuro = Color(0xFF102B61)
-    val azulPrincipal = Color(0xFF2258A2)
-    val azulClaro = Color(0xFFDCE6FF)
-    val fondo = Color(0xFFF0F4FF)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(fondo)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Encabezado institucional
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF102B61),
-                                Color(0xFF234B98),
-                                Color(0xFF3264BB)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 35.dp)
-                ) {
-                    Text(
-                        text = "⭐",
-                        fontSize = 29.sp
-                    )
-
-                    Spacer(Modifier.height(4.dp))
-
-                    Text(
-                        text = "📖",
-                        fontSize = 72.sp
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-
-                    Text(
-                        text = "MPAZ PRO 2.0",
-                        color = Color.White,
-                        fontSize = 29.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-
-                    Spacer(Modifier.height(6.dp))
-
-                    Text(
-                        text = "Aprender • Evaluar • Crecer",
-                        color = Color(0xFFD7E5FF),
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            // Tarjeta de selección de perfil
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
-                    .offset(y = (-28).dp),
-                shape = RoundedCornerShape(30.dp),
-                color = Color.White,
-                shadowElevation = 10.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(
-                        horizontal = 22.dp,
-                        vertical = 34.dp
-                    ),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Escuela Escritora\nMarcela Paz",
-                        fontSize = 26.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = azulOscuro,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Text(
-                        text = "Selecciona tu perfil de acceso",
-                        fontSize = 14.sp,
-                        color = Color(0xFF53678C),
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(Modifier.height(32.dp))
-
-                    Button(
-                        onClick = onNavigateToUtp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp),
-                        shape = RoundedCornerShape(30.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = azulPrincipal,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Assignment,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Jefatura UTP",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text("›", fontSize = 28.sp)
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    FilledTonalButton(
-                        onClick = onNavigateToTeacher,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp),
-                        shape = RoundedCornerShape(30.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = azulClaro,
-                            contentColor = azulOscuro
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Assignment,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Docente",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text("›", fontSize = 28.sp)
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    FilledTonalButton(
-                        onClick = onNavigateToStudent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp),
-                        shape = RoundedCornerShape(30.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = azulClaro,
-                            contentColor = azulOscuro
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.School,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Estudiante 2.º Básico",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text("›", fontSize = 28.sp)
-                    }
-                }
-            }
-
-            // Mensaje institucional inferior
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 30.dp,
-                        end = 30.dp,
-                        bottom = 32.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "✦",
-                    fontSize = 25.sp,
-                    color = Color(0xFFF4BC45)
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    text = "La educación es la base de un futuro\ncon más oportunidades",
-                    fontSize = 15.sp,
-                    lineHeight = 23.sp,
-                    color = azulPrincipal,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    text = "Escuela Marcela Paz",
-                    fontSize = 12.sp,
-                    color = Color(0xFF6D80A3)
-                )
-            }
-        }
-    }
-}
-

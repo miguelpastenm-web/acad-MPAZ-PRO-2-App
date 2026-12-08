@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Calculate
@@ -43,6 +42,7 @@ import cl.duoc.mpazpro.viewmodel.student.textoIntentosUsados
 import cl.duoc.mpazpro.viewmodel.student.textoBotonMaterial
 import cl.duoc.mpazpro.viewmodel.student.tieneMaterialDeAprendizaje
 import cl.duoc.mpazpro.viewmodel.student.StudentHomeViewModel
+import cl.duoc.mpazpro.ui.components.AccionesSesion
 import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 
 /**
@@ -70,7 +70,8 @@ data class MateriaItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentHomeScreen(
-    onBack: () -> Unit,
+    onPerfil: () -> Unit,
+    onCerrarSesion: () -> Unit,
     onSelectMateria: (Int) -> Unit,
     onNavigateToProfile: () -> Unit,
     homeViewModel: StudentHomeViewModel = viewModel(),
@@ -101,18 +102,12 @@ fun StudentHomeScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Mis Asignaturas") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver al inicio"
-                        )
-                    }
-                },
+                actions = { AccionesSesion(onPerfil = onPerfil, onCerrarSesion = onCerrarSesion) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = AzulInstitucional,
                     titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White
                 )
             )
         }
