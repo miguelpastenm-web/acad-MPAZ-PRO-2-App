@@ -53,14 +53,43 @@ La app conserva en el dispositivo los parámetros de evaluación, los objetivos 
 
 Para fines académicos y de demostración, se utilizan actividades precargadas e identificadores de estudiantes simulados.
 
+### Inicio de sesión, roles y usuarios de prueba
+
+La app abre con un **login** contra `ms-usuarios` (`http://10.0.2.2:9083/`). El rol lo define la cuenta: ya no hay una pantalla para elegir perfil. La sesión se guarda en el dispositivo con DataStore, así que al volver a abrir la app se entra directo al inicio del usuario. Cada pantalla de inicio tiene en la barra superior los botones **Mi perfil** y **Cerrar sesión**.
+
+| Rol | Pantalla de inicio | Permisos |
+|---|---|---|
+| Jefatura UTP | Panel UTP | Gestionar contenidos, gestionar usuarios, validar vínculos y editar perfil. |
+| Docente | Panel Docente | Asignar OA, ver informes y editar perfil. |
+| Estudiante | Mis asignaturas | Resolver evaluaciones, ver su propio progreso y editar perfil. |
+| Apoderado | Mi perfil (el seguimiento de sus estudiantes llega en la próxima versión) | Ver el progreso de sus estudiantes vinculados y editar perfil. |
+
+Usuarios de prueba (los crea `ms-usuarios` con la base vacía), todos con la contraseña `Mpaz2026`:
+
+| Correo | Rol |
+|---|---|
+| `utp@mpaz.cl` | Jefatura UTP |
+| `docente@mpaz.cl` | Docente |
+| `estudiante@mpaz.cl` | Estudiante (id 1, el mismo estudiante de ejemplo de la app) |
+| `apoderado@mpaz.cl` | Apoderado, ya vinculado con el estudiante |
+
+Pantallas de cuenta:
+
+- **Login.** Correo y contraseña con validación por campo, botón para mostrar u ocultar la contraseña y enlaces a registro y recuperación. Los errores del servidor se muestran con un mensaje claro: credenciales incorrectas, cuenta pendiente o servidor apagado.
+- **Registro de apoderado.** Es el único registro público. Pide nombre, apellido, correo, contraseña (8 caracteres o más, con una letra y un número), confirmación y el correo del estudiante. La cuenta queda **pendiente de validación por la UTP**: hasta que la UTP apruebe el vínculo, el login responde "Tu cuenta está pendiente de validación por la UTP". Las cuentas de UTP, docentes y estudiantes las crea la UTP.
+- **Recuperar contraseña.** Paso 1: el correo. Paso 2: el código de 6 dígitos y la nueva contraseña. Como el MVP no tiene servidor de correo, la app muestra el código que devuelve `ms-usuarios` como un correo simulado; vence en 10 minutos y sirve una sola vez.
+- **Mi perfil.** Disponible para los cuatro roles: edita nombre, apellido y correo, y cambia la contraseña con la actual. El estudiante tiene además el acceso a la foto de su credencial (cámara).
+
+Diseño orientado a objetos en `domain/usuario/`: `Usuario` es una clase abstracta y cada rol es una subclase (`UsuarioUtp`, `UsuarioDocente`, `UsuarioEstudiante`, `UsuarioApoderado`) que sobrescribe `permisos()` y `rutaInicio()`. La navegación llama a `usuario.rutaInicio()` sin preguntar por el rol, y las pantallas consultan `usuario.tienePermiso(...)`. Los errores llegan como la excepción sellada `AuthException` (`CredencialesInvalidas`, `CuentaPendiente`, `CorreoYaRegistrado`, `CodigoInvalido`, `SinConexion`), cada una con el texto que se muestra en pantalla. `UsuariosRepository` es una interfaz; su implementación con Retrofit es `UsuariosRemoteRepository`.
+
 ### Perfiles y flujo
 
-La app separa tres perfiles desde la pantalla de inicio. Cada uno tiene su propio grafo de navegación y su pantalla de inicio. El flujo del caso es **Autorización UTP → Asignación Docente → Ejecución Estudiante**:
+Cada perfil tiene su propio grafo de navegación y su pantalla de inicio. El flujo del caso es **Autorización UTP → Asignación Docente → Ejecución Estudiante**:
 
 | Perfil | Qué hace | Qué no hace |
 |---|---|---|
 | **Jefatura UTP** | Elige una de las 4 asignaturas y crea, edita y autoriza sus objetivos de aprendizaje (OA) y actividades. | No ve resultados de alumnos. |
-| **Docente** | Elige su asignatura al entrar (MVP sin login). Ve los OA autorizados por UTP, marca cuáles asigna al curso y consulta el rendimiento por OA (intentos, promedio y *Logrado* / *Refuerzo*). Configura parámetros de evaluación y exporta informes con su observación. | No crea ni edita OA. |
+| **Docente** | Elige su asignatura al entrar. Ve los OA autorizados por UTP, marca cuáles asigna al curso y consulta el rendimiento por OA (intentos, promedio y *Logrado* / *Refuerzo*). Configura parámetros de evaluación y exporta informes con su observación. | No crea ni edita OA. |
 | **Estudiante** | Ve sus asignaturas y solo los OA que el docente asignó. Resuelve las actividades y ve un estado simple por OA (✓ logrado / en proceso). | No ve puntajes, promedios ni informes. |
 
 Detalles del flujo:
@@ -335,7 +364,7 @@ En **Ciencias Naturales**, el botón **Material de aprendizaje** muestra una fot
 
 ## Estructura general del proyecto
 
-Las pantallas Compose observan estados publicados por los ViewModels. `AppRepository` accede a Room mediante sus DAO. Los repositorios remotos utilizan Retrofit con Gson para consultar cada servicio. Las preferencias de evaluación y perfil usan SharedPreferences.
+Las pantallas Compose observan estados publicados por los ViewModels. `AppRepository` accede a Room mediante sus DAO. Los repositorios remotos utilizan Retrofit con Gson para consultar cada servicio. Las preferencias de evaluación y perfil usan SharedPreferences, y la sesión del usuario usa DataStore.
 
 ```text
 MPAZ-PRO-2-App/
@@ -346,14 +375,15 @@ MPAZ-PRO-2-App/
 │       │   ├── AndroidManifest.xml
 │       │   └── java/cl/duoc/mpazpro/
 │       │       ├── MainActivity.kt
+│       │       ├── domain/usuario/    Usuario y sus subclases por rol, Permiso, Rol y AuthException
 │       │       ├── data/
 │       │       │   ├── local/         Base de datos, preferencias y almacenamiento de reportes
 │       │       │   ├── remote/        RetrofitClient, interfaces de API y dto/
 │       │       │   └── repository/    AppRepository y repositorios de cada API
 │       │       ├── ui/
-│       │       │   ├── components/    Campos validados y lector de instrucciones
+│       │       │   ├── components/    Campos validados, campo de contraseña, acciones de sesión y lector de instrucciones
 │       │       │   ├── navigation/    Rutas y grafo de navegación
-│       │       │   ├── screens/      Pantallas student/, teacher/ y utp/
+│       │       │   ├── screens/       Pantallas auth/ (login, registro, recuperar y perfil), student/, teacher/ y utp/
 │       │       │   └── theme/         Colores, tipografía y tema
 │       │       └── viewmodel/         Estados y lógica de presentación
 │       ├── src/test/                 Pruebas unitarias JVM
@@ -436,7 +466,7 @@ Las evidencias están en `docs/capturas/`:
   [observación del docente](docs/capturas/app-11-docente-informe-observacion.png).
 - Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
 
-Las capturas de pruebas, de JaCoCo y de la app corresponden a la versión actual. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. La suite actual reúne 214 pruebas unitarias, todas aprobadas, con cobertura de líneas e instrucciones superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `student`, `teacher` y `utp`) y `data.repository`, medida con `createDebugUnitTestCoverageReport`.
+Las capturas de pruebas, de JaCoCo y de la app corresponden a la versión actual. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. Con el login y los perfiles de usuario la suite suma 295 pruebas unitarias, todas aprobadas: se añadieron las de las subclases de `Usuario` y sus permisos, `UsuariosRemoteRepository` y los ViewModels de login, registro, recuperación y perfil. La cobertura de líneas e instrucciones es superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `auth`, `student`, `teacher` y `utp`), `data.repository` y `domain.usuario`, medida con `createDebugUnitTestCoverageReport`.
 
 ## APK firmado
 
@@ -498,7 +528,7 @@ Por tratarse de un proyecto académico desarrollado como MVP, existen aspectos q
 
 ## Posibles Mejoras Futuras
 
-- Incorporar autenticación y perfiles de usuario.
+- Pantalla de inicio del apoderado con el progreso de sus estudiantes y bandeja de vínculos de la UTP.
 - Registrar estudiantes y cursos reales.
 - Incorporar el control de la fecha límite a la rendición de evaluaciones.
 - Ampliar la cantidad de actividades y objetivos de aprendizaje.
