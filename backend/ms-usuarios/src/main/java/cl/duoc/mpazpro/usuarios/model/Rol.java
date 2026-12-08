@@ -7,8 +7,8 @@ public enum Rol {
     ESTUDIANTE,
     APODERADO;
 
-    /** Solo estos roles pueden crear su cuenta desde la app; el resto lo crea la UTP. */
+    /** Solo el apoderado crea su cuenta desde la app; el resto de las cuentas las crea la UTP. */
     public boolean permiteRegistroPublico() {
-        return this == ESTUDIANTE || this == APODERADO;
+        return this == APODERADO;
     }
 }

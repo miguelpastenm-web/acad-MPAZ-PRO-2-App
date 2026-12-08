@@ -79,10 +79,22 @@ public class VinculoService {
                 .toList();
     }
 
+    /** Aprueba la solicitud y activa la cuenta del apoderado (la UTP valida cuenta y vínculo). */
     public VinculoResponse aprobar(Integer vinculoId) {
-        return resolver(vinculoId, EstadoVinculo.APROBADO);
+        VinculoResponse aprobado = resolver(vinculoId, EstadoVinculo.APROBADO);
+        usuarios.findById(aprobado.apoderadoId()).ifPresent(apoderado -> {
+            apoderado.setActivo(true);
+            usuarios.save(apoderado);
+        });
+        return aprobado;
     }
 
+    /** Indica si el apoderado espera que la UTP revise alguna solicitud. */
+    public boolean tieneSolicitudPendiente(Integer apoderadoId) {
+        return !vinculos.findByApoderadoIdAndEstado(apoderadoId, EstadoVinculo.PENDIENTE).isEmpty();
+    }
+
+    /** Rechaza la solicitud; si el apoderado no tenía la cuenta activa, sigue inactiva. */
     public VinculoResponse rechazar(Integer vinculoId) {
         return resolver(vinculoId, EstadoVinculo.RECHAZADO);
     }

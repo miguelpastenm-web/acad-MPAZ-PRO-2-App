@@ -49,22 +49,22 @@ public class AuthService {
     }
 
     /**
-     * Registro público: solo Estudiante o Apoderado. El apoderado indica el correo de su
-     * estudiante y queda una solicitud de vínculo PENDIENTE que valida la UTP.
+     * Registro público, solo para apoderados. La cuenta queda inactiva y se crea una solicitud
+     * de vínculo PENDIENTE con el estudiante; al aprobarla, la UTP activa la cuenta.
      */
     @Transactional
     public UsuarioResponse registrar(RegistroRequest request) {
         if (!request.rol().permiteRegistroPublico()) {
-            throw new ReglaNegocioException("Solo puedes registrarte como Estudiante o Apoderado");
+            throw new ReglaNegocioException("El registro es solo para apoderados. Las demás cuentas las crea la UTP");
         }
         if (request.rol() == Rol.APODERADO && esVacio(request.correoEstudiante())) {
             throw new ReglaNegocioException("Indica el correo del estudiante que quieres vincular");
         }
         Usuario creado = usuarioService.guardarNuevo(request.nombre(), request.apellido(),
                 request.correo(), request.password(), request.rol());
-        if (creado.getRol() == Rol.APODERADO) {
-            vinculoService.solicitar(creado.getId(), request.correoEstudiante());
-        }
+        creado.setActivo(false);
+        usuarios.save(creado);
+        vinculoService.solicitar(creado.getId(), request.correoEstudiante());
         return UsuarioResponse.desde(creado);
     }
 
@@ -73,6 +73,9 @@ public class AuthService {
                 .orElseThrow(() -> new CredencialesInvalidasException(CREDENCIALES_INVALIDAS));
         if (!encoder.matches(request.password(), usuario.getPasswordHash())) {
             throw new CredencialesInvalidasException(CREDENCIALES_INVALIDAS);
+        }
+        if (!usuario.isActivo() && vinculoService.tieneSolicitudPendiente(usuario.getId())) {
+            throw new CredencialesInvalidasException("Tu cuenta está pendiente de validación por la UTP");
         }
         if (!usuario.isActivo()) {
             throw new CredencialesInvalidasException("La cuenta está desactivada. Contacta a la UTP");

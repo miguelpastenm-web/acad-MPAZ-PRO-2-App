@@ -3,6 +3,8 @@ package cl.duoc.mpazpro.usuarios.service;
 import static cl.duoc.mpazpro.usuarios.service.Fixtures.RELOJ;
 import static cl.duoc.mpazpro.usuarios.service.Fixtures.usuario;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -121,7 +123,20 @@ class VinculoServiceTest {
         when(vinculos.save(pendiente)).thenReturn(pendiente);
         existenAmbos();
 
+        apoderado.setActivo(false);
+
         assertEquals(EstadoVinculo.APROBADO, service.aprobar(4).estado());
+        assertTrue(apoderado.isActivo());
+        verify(usuarios).save(apoderado);
+    }
+
+    @Test
+    void tieneSolicitudPendiente_segunLosVinculosPendientes() {
+        when(vinculos.findByApoderadoIdAndEstado(10, EstadoVinculo.PENDIENTE))
+                .thenReturn(List.of(vinculo(4, EstadoVinculo.PENDIENTE)), List.of());
+
+        assertTrue(service.tieneSolicitudPendiente(10));
+        assertFalse(service.tieneSolicitudPendiente(10));
     }
 
     @Test
@@ -131,7 +146,10 @@ class VinculoServiceTest {
         when(vinculos.save(pendiente)).thenReturn(pendiente);
         existenAmbos();
 
+        apoderado.setActivo(false);
+
         assertEquals(EstadoVinculo.RECHAZADO, service.rechazar(4).estado());
+        assertFalse(apoderado.isActivo());
     }
 
     @Test

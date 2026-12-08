@@ -5,11 +5,10 @@ import static cl.duoc.mpazpro.usuarios.service.Fixtures.ENCODER;
 import static cl.duoc.mpazpro.usuarios.service.Fixtures.RELOJ;
 import static cl.duoc.mpazpro.usuarios.service.Fixtures.usuario;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,27 +63,18 @@ class AuthServiceTest {
     }
 
     @Test
-    void registrar_estudianteGuardaHashYCorreoNormalizado() {
+    void registrar_apoderadoQuedaInactivoConHashYSolicitudPendiente() {
         guardarDevuelveConId();
 
-        UsuarioResponse creado = service.registrar(new RegistroRequest("Ana", "Pérez",
-                "  Ana@Mpaz.CL ", "clave1234", Rol.ESTUDIANTE, null));
+        UsuarioResponse creado = service.registrar(new RegistroRequest("Jorge", "Rojas",
+                "  Jorge@Mpaz.CL ", "clave1234", Rol.APODERADO, "estudiante@mpaz.cl"));
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
-        verify(usuarios).save(guardado.capture());
-        assertEquals("ana@mpaz.cl", guardado.getValue().getCorreo());
+        verify(usuarios, org.mockito.Mockito.atLeastOnce()).save(guardado.capture());
+        assertEquals("jorge@mpaz.cl", guardado.getValue().getCorreo());
         assertTrue(ENCODER.matches("clave1234", guardado.getValue().getPasswordHash()));
-        assertEquals(Rol.ESTUDIANTE, creado.rol());
-        verify(vinculoService, never()).solicitar(anyInt(), anyString());
-    }
-
-    @Test
-    void registrar_apoderadoCreaSolicitudDeVinculoPendiente() {
-        guardarDevuelveConId();
-
-        service.registrar(new RegistroRequest("Jorge", "Rojas", "jorge@mpaz.cl", "clave1234",
-                Rol.APODERADO, "estudiante@mpaz.cl"));
-
+        assertEquals(Rol.APODERADO, creado.rol());
+        assertFalse(creado.activo());
         verify(vinculoService).solicitar(7, "estudiante@mpaz.cl");
     }
 
@@ -96,7 +86,9 @@ class AuthServiceTest {
     }
 
     @Test
-    void registrar_noPermiteCrearseComoUtpODocente() {
+    void registrar_noPermiteCrearseComoUtpDocenteOEstudiante() {
+        assertThrows(ReglaNegocioException.class, () -> service.registrar(new RegistroRequest(
+                "X", "Y", "x@mpaz.cl", "clave1234", Rol.ESTUDIANTE, null)));
         assertThrows(ReglaNegocioException.class, () -> service.registrar(new RegistroRequest(
                 "X", "Y", "x@mpaz.cl", "clave1234", Rol.UTP, null)));
         assertThrows(ReglaNegocioException.class, () -> service.registrar(new RegistroRequest(
@@ -108,7 +100,7 @@ class AuthServiceTest {
         when(usuarios.existsByCorreo("ana@mpaz.cl")).thenReturn(true);
 
         ConflictoException ex = assertThrows(ConflictoException.class, () -> service.registrar(
-                new RegistroRequest("Ana", "Pérez", "ana@mpaz.cl", "clave1234", Rol.ESTUDIANTE, null)));
+                new RegistroRequest("Ana", "Pérez", "ana@mpaz.cl", "clave1234", Rol.APODERADO, "e@mpaz.cl")));
         assertEquals(HttpStatus.CONFLICT, ex.estado());
     }
 
@@ -151,6 +143,18 @@ class AuthServiceTest {
 
         assertThrows(CredencialesInvalidasException.class,
                 () -> service.login(new LoginRequest("docente@mpaz.cl", "Mpaz2026")));
+    }
+
+    @Test
+    void login_apoderadoConSolicitudPendienteRecibeMensajeClaro() {
+        Usuario pendiente = usuario(8, Rol.APODERADO, "luis@mpaz.cl", "clave1234");
+        pendiente.setActivo(false);
+        when(usuarios.findByCorreo("luis@mpaz.cl")).thenReturn(Optional.of(pendiente));
+        when(vinculoService.tieneSolicitudPendiente(8)).thenReturn(true);
+
+        CredencialesInvalidasException ex = assertThrows(CredencialesInvalidasException.class,
+                () -> service.login(new LoginRequest("luis@mpaz.cl", "clave1234")));
+        assertTrue(ex.getMessage().contains("pendiente"));
     }
 
     @Test

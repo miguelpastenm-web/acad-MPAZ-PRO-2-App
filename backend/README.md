@@ -66,7 +66,7 @@ Hay cuatro roles: `UTP`, `DOCENTE`, `ESTUDIANTE` y `APODERADO`. `Usuario` es una
 
 | Método | Ruta | Operación | Éxito |
 |---|---|---|---:|
-| POST | `/api/auth/registro` | Registro público. Solo permite `ESTUDIANTE` o `APODERADO`. El apoderado envía además `correoEstudiante` y queda una solicitud de vínculo `PENDIENTE`. | 201 |
+| POST | `/api/auth/registro` | Registro público, solo para `APODERADO`. Envía además `correoEstudiante`. La cuenta queda inactiva y se crea una solicitud de vínculo `PENDIENTE`. | 201 |
 | POST | `/api/auth/login` | Recibe `correo` y `password`. Devuelve el usuario. | 200 |
 | POST | `/api/auth/recuperar` | Recibe `correo` y genera un código de 6 dígitos que vence en 10 minutos. | 200 |
 | POST | `/api/auth/restablecer` | Recibe `correo`, `codigo` y `passwordNueva`. El código sirve una sola vez. | 204 |
@@ -78,7 +78,7 @@ Hay cuatro roles: `UTP`, `DOCENTE`, `ESTUDIANTE` y `APODERADO`. `Usuario` es una
 | DELETE | `/api/usuarios/{id}` | Desactiva la cuenta (borrado lógico). | 204 |
 | PUT | `/api/usuarios/{id}/activar` | Reactiva la cuenta. | 200 |
 | GET | `/api/vinculos` | Bandeja de la UTP. Admite el filtro `estado` (`PENDIENTE`, `APROBADO` o `RECHAZADO`). | 200 |
-| PUT | `/api/vinculos/{id}/aprobar` | La UTP aprueba una solicitud pendiente. | 200 |
+| PUT | `/api/vinculos/{id}/aprobar` | La UTP aprueba una solicitud pendiente y activa la cuenta del apoderado. | 200 |
 | PUT | `/api/vinculos/{id}/rechazar` | La UTP rechaza una solicitud pendiente. | 200 |
 | DELETE | `/api/vinculos/{id}` | Elimina un vínculo. | 204 |
 | GET | `/api/usuarios/{apoderadoId}/vinculos` | Solicitudes del apoderado con su estado. | 200 |
@@ -86,7 +86,7 @@ Hay cuatro roles: `UTP`, `DOCENTE`, `ESTUDIANTE` y `APODERADO`. `Usuario` es una
 | GET | `/api/usuarios/{apoderadoId}/estudiantes` | Estudiantes con vínculo aprobado: los únicos cuyo progreso ve el apoderado. | 200 |
 | POST | `/api/usuarios/{apoderadoId}/estudiantes/{estudianteId}` | La UTP crea un vínculo ya aprobado. | 201 |
 
-Reglas: el correo es único y se guarda en minúscula; la contraseña tiene al menos 8 caracteres, con una letra y un número, y se guarda como hash BCrypt (dependencia `spring-security-crypto`, sin Spring Security completo). Un vínculo solo une un `APODERADO` con un `ESTUDIANTE` y el par no se repite. Solo se aprueba o rechaza una solicitud `PENDIENTE`.
+Reglas: el correo es único y se guarda en minúscula; la contraseña tiene al menos 8 caracteres, con una letra y un número, y se guarda como hash BCrypt (dependencia `spring-security-crypto`, sin Spring Security completo). Un vínculo solo une un `APODERADO` con un `ESTUDIANTE` y el par no se repite. Solo se aprueba o rechaza una solicitud `PENDIENTE`. Mientras la UTP no la apruebe, el login del apoderado responde 401 con el mensaje "Tu cuenta está pendiente de validación por la UTP". Las cuentas de estudiantes, docentes y UTP las crea la UTP con `POST /api/usuarios`.
 
 Límites del MVP: no hay token de sesión (JWT); el login devuelve el usuario y la app guarda la sesión en el dispositivo y aplica los permisos por rol. Como no hay servidor de correo, `/api/auth/recuperar` devuelve el código en la respuesta y la app lo muestra como simulación del correo.
 
@@ -256,7 +256,7 @@ curl -i -X POST http://localhost:9083/api/auth/registro \
 curl -i "http://localhost:9083/api/vinculos?estado=PENDIENTE"
 ```
 
-El login responde 200 con los permisos de la UTP, el registro 201 y la bandeja muestra la solicitud del nuevo apoderado. Apruébala con `curl -i -X PUT http://localhost:9083/api/vinculos/{id}/aprobar`.
+El login responde 200 con los permisos de la UTP, el registro 201 y la bandeja muestra la solicitud del nuevo apoderado. Antes de aprobarla, el login de `luis@mpaz.cl` responde 401; después de `curl -i -X PUT http://localhost:9083/api/vinculos/{id}/aprobar`, responde 200.
 
 ### Ejecutar los tests
 

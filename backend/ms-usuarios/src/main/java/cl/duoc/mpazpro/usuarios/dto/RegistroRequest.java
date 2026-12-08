@@ -7,7 +7,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Registro público desde la app. Si el rol es APODERADO, correoEstudiante es obligatorio. */
+/**
+ * Registro público desde la app, solo para apoderados. correoEstudiante indica el estudiante
+ * con el que pide vincularse.
+ */
 public record RegistroRequest(
         @NotBlank(message = "El nombre es obligatorio") @Size(max = 60) String nombre,
         @NotBlank(message = "El apellido es obligatorio") @Size(max = 60) String apellido,

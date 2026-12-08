@@ -46,9 +46,9 @@ class UsuarioTest {
     }
 
     @Test
-    void registroPublico_soloEstudianteYApoderado() {
-        assertTrue(Rol.ESTUDIANTE.permiteRegistroPublico());
+    void registroPublico_soloApoderado() {
         assertTrue(Rol.APODERADO.permiteRegistroPublico());
+        assertFalse(Rol.ESTUDIANTE.permiteRegistroPublico());
         assertFalse(Rol.UTP.permiteRegistroPublico());
         assertFalse(Rol.DOCENTE.permiteRegistroPublico());
     }
