@@ -6,7 +6,7 @@ Backend de la app Android **MPAZ PRO 2.0**, ubicado en la carpeta `backend/` del
 
 ## Microservicios y arquitectura
 
-Los dos módulos son aplicaciones independientes. Usan Java 17, Spring Boot 3.3.5, Spring Web para la API REST, Jakarta Bean Validation para validar los cuerpos JSON y Spring Data JPA con Hibernate para persistir en MySQL 8.4 (Docker), con H2 en archivo como perfil de respaldo. Maven compila los módulos y ejecuta las pruebas unitarias con JUnit 5 y Mockito.
+Los tres módulos son aplicaciones independientes. Usan Java 17, Spring Boot 3.3.5, Spring Web para la API REST, Jakarta Bean Validation para validar los cuerpos JSON y Spring Data JPA con Hibernate para persistir en MySQL 8.4 (Docker), con H2 en archivo como perfil de respaldo. Maven compila los módulos y ejecuta las pruebas unitarias con JUnit 5 y Mockito.
 
 Cada `controller` recibe solicitudes HTTP y valida los DTO de entrada. La capa `service` aplica las reglas de negocio y usa los `repository` de Spring Data JPA para consultar o guardar las entidades de `model`. Los manejadores de `exception` convierten los errores de validación y de negocio en respuestas HTTP.
 
@@ -14,8 +14,9 @@ Cada `controller` recibe solicitudes HTTP y valida los DTO de entrada. La capa `
 |---|---:|---|---|
 | `ms-resultados` | 9081 | `Resultado` → `resultados_prueba` | `resultadosdb` en `localhost:3307` |
 | `ms-contenidos` | 9082 | `Objetivo` → `objetivos_aprendizaje`, `Actividad` → `actividades` | `contenidosdb` en `localhost:3308` |
+| `ms-usuarios` | 9083 | `Usuario` (y sus subclases por rol) → `usuarios`, `Vinculo` → `vinculos_apoderado`, `CodigoRecuperacion` → `codigos_recuperacion` | `usuariosdb` en `localhost:3309` |
 
-Cada servicio tiene su propia base MySQL, definida en `docker-compose.yml` (contenedores `mpaz-db-resultados` y `mpaz-db-contenidos`). Los datos viven en volúmenes de Docker, se conservan entre reinicios e Hibernate actualiza el esquema al arrancar. El perfil `h2` conserva la configuración anterior (H2 en el directorio `data/` de cada módulo y consola en `/h2-console`).
+Cada servicio tiene su propia base MySQL, definida en `docker-compose.yml` (contenedores `mpaz-db-resultados`, `mpaz-db-contenidos` y `mpaz-db-usuarios`). Los datos viven en volúmenes de Docker, se conservan entre reinicios e Hibernate actualiza el esquema al arrancar. El perfil `h2` conserva la configuración anterior (H2 en el directorio `data/` de cada módulo y consola en `/h2-console`).
 
 Los servicios no se llaman entre sí. En resultados, `oaId` se guarda como un identificador positivo sin consultar contenidos. En contenidos, `oaId` de una actividad se comprueba contra los objetivos de su propia base.
 
@@ -59,10 +60,44 @@ Si se envían ambos filtros, prevalece `estudianteId`, que se compara con `estud
 
 `oaId` debe ser un entero positivo y corresponder a un objetivo existente para crear o actualizar una actividad. Un objetivo inexistente en el cuerpo devuelve HTTP 400. `titulo`, `tipoDesafio`, `pregunta` y `respuestaCorrecta` son obligatorios y no pueden estar en blanco. `alternativaIncorrecta1`, `alternativaIncorrecta2` y `alternativaIncorrecta3` son opcionales. Al crear o actualizar, se guarda una cadena vacía por cada alternativa omitida o enviada como `null`.
 
+### Usuarios, roles y vínculos · puerto 9083
+
+Hay cuatro roles: `UTP`, `DOCENTE`, `ESTUDIANTE` y `APODERADO`. `Usuario` es una clase abstracta y cada rol es una subclase (`UsuarioUtp`, `UsuarioDocente`, `UsuarioEstudiante`, `UsuarioApoderado`) que sobrescribe `permisos()`. Todas se guardan en la tabla `usuarios` y la columna `rol` indica la subclase. Las respuestas nunca incluyen la contraseña: devuelven `id`, `nombre`, `apellido`, `correo`, `rol`, `activo` y la lista `permisos` del rol, que la app usa para mostrar u ocultar opciones.
+
+| Método | Ruta | Operación | Éxito |
+|---|---|---|---:|
+| POST | `/api/auth/registro` | Registro público. Solo permite `ESTUDIANTE` o `APODERADO`. El apoderado envía además `correoEstudiante` y queda una solicitud de vínculo `PENDIENTE`. | 201 |
+| POST | `/api/auth/login` | Recibe `correo` y `password`. Devuelve el usuario. | 200 |
+| POST | `/api/auth/recuperar` | Recibe `correo` y genera un código de 6 dígitos que vence en 10 minutos. | 200 |
+| POST | `/api/auth/restablecer` | Recibe `correo`, `codigo` y `passwordNueva`. El código sirve una sola vez. | 204 |
+| GET | `/api/usuarios` | Lista usuarios. Admite el filtro opcional `rol`. | 200 |
+| GET | `/api/usuarios/{id}` | Obtiene un usuario. | 200 |
+| POST | `/api/usuarios` | La UTP crea una cuenta de cualquier rol (`nombre`, `apellido`, `correo`, `password`, `rol`). | 201 |
+| PUT | `/api/usuarios/{id}` | Edita el perfil (`nombre`, `apellido`, `correo`). | 200 |
+| PUT | `/api/usuarios/{id}/password` | Cambia la contraseña (`passwordActual`, `passwordNueva`). | 204 |
+| DELETE | `/api/usuarios/{id}` | Desactiva la cuenta (borrado lógico). | 204 |
+| PUT | `/api/usuarios/{id}/activar` | Reactiva la cuenta. | 200 |
+| GET | `/api/vinculos` | Bandeja de la UTP. Admite el filtro `estado` (`PENDIENTE`, `APROBADO` o `RECHAZADO`). | 200 |
+| PUT | `/api/vinculos/{id}/aprobar` | La UTP aprueba una solicitud pendiente. | 200 |
+| PUT | `/api/vinculos/{id}/rechazar` | La UTP rechaza una solicitud pendiente. | 200 |
+| DELETE | `/api/vinculos/{id}` | Elimina un vínculo. | 204 |
+| GET | `/api/usuarios/{apoderadoId}/vinculos` | Solicitudes del apoderado con su estado. | 200 |
+| POST | `/api/usuarios/{apoderadoId}/vinculos` | El apoderado solicita otro vínculo con `correoEstudiante`. | 201 |
+| GET | `/api/usuarios/{apoderadoId}/estudiantes` | Estudiantes con vínculo aprobado: los únicos cuyo progreso ve el apoderado. | 200 |
+| POST | `/api/usuarios/{apoderadoId}/estudiantes/{estudianteId}` | La UTP crea un vínculo ya aprobado. | 201 |
+
+Reglas: el correo es único y se guarda en minúscula; la contraseña tiene al menos 8 caracteres, con una letra y un número, y se guarda como hash BCrypt (dependencia `spring-security-crypto`, sin Spring Security completo). Un vínculo solo une un `APODERADO` con un `ESTUDIANTE` y el par no se repite. Solo se aprueba o rechaza una solicitud `PENDIENTE`.
+
+Límites del MVP: no hay token de sesión (JWT); el login devuelve el usuario y la app guarda la sesión en el dispositivo y aplica los permisos por rol. Como no hay servidor de correo, `/api/auth/recuperar` devuelve el código en la respuesta y la app lo muestra como simulación del correo.
+
+**Usuarios de prueba.** Si la base está vacía, el servicio crea uno por rol con la contraseña `Mpaz2026`: `estudiante@mpaz.cl` (id 1, el mismo estudiante de ejemplo de la app), `docente@mpaz.cl`, `utp@mpaz.cl` y `apoderado@mpaz.cl`, ya vinculado con el estudiante.
+
 ### Errores
 
 - **400** si el cuerpo JSON es ilegible, falla una validación del DTO o se infringe una regla de negocio.
 - **404** si el recurso identificado en la ruta no existe al consultar, actualizar o eliminar.
+- **401** (solo `ms-usuarios`) si el correo o la contraseña no coinciden, o la cuenta está desactivada.
+- **409** (solo `ms-usuarios`) si el correo ya está registrado o el vínculo ya existe.
 
 Los manejadores devuelven los campos `status` y `mensaje`. Los errores de validación del DTO incluyen además el mapa `errores` por campo. Una eliminación exitosa responde **204** sin cuerpo.
 
@@ -87,7 +122,7 @@ cp .env.example .env
 
 | Variable | Uso |
 |---|---|
-| `DB_USER` | Usuario de aplicación de ambas bases (por defecto `mpaz`). |
+| `DB_USER` | Usuario de aplicación de las tres bases (por defecto `mpaz`). |
 | `DB_PASSWORD` | Clave de ese usuario. |
 | `DB_ROOT_PASSWORD` | Clave del usuario `root` de MySQL. |
 
@@ -101,7 +136,7 @@ Instala Docker con el plugin Compose. Desde la raíz del clon:
 docker compose up -d
 ```
 
-Comprueba que ambas estén en estado `healthy`:
+Comprueba que las tres estén en estado `healthy`:
 
 ```bash
 docker compose ps
@@ -109,7 +144,7 @@ docker compose ps
 
 ### Arrancar los servicios
 
-Con las bases arriba, abre dos terminales y ejecuta un servicio en cada una:
+Con las bases arriba, abre tres terminales y ejecuta un servicio en cada una:
 
 ```bash
 cd ms-resultados
@@ -118,6 +153,11 @@ cd ms-resultados
 
 ```bash
 cd ms-contenidos
+./mvnw spring-boot:run
+```
+
+```bash
+cd ms-usuarios
 ./mvnw spring-boot:run
 ```
 
@@ -130,6 +170,7 @@ Con la consola de MySQL dentro del contenedor (usa la clave de `DB_PASSWORD`; el
 ```bash
 docker exec -it mpaz-db-resultados mysql -umpaz -p resultadosdb -e "SELECT * FROM resultados_prueba;"
 docker exec -it mpaz-db-contenidos mysql -umpaz -p contenidosdb -e "SELECT * FROM objetivos_aprendizaje; SELECT * FROM actividades;"
+docker exec -it mpaz-db-usuarios mysql -umpaz -p usuariosdb -e "SELECT id, rol, correo, activo FROM usuarios; SELECT * FROM vinculos_apoderado;"
 ```
 
 Con DBeaver, crea una conexión MySQL por base:
@@ -138,6 +179,7 @@ Con DBeaver, crea una conexión MySQL por base:
 |---|---|---:|---|
 | `ms-resultados` | `localhost` | 3307 | `resultadosdb` |
 | `ms-contenidos` | `localhost` | 3308 | `contenidosdb` |
+| `ms-usuarios` | `localhost` | 3309 | `usuariosdb` |
 
 Usuario y clave: `DB_USER` y `DB_PASSWORD`. Si DBeaver informa `Public Key Retrieval is not allowed`, define en la conexión la propiedad de driver `allowPublicKeyRetrieval=true`.
 
@@ -155,6 +197,11 @@ cd ms-contenidos
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
 ```
 
+```bash
+cd ms-usuarios
+./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
+```
+
 ### Detener o borrar las bases
 
 ```bash
@@ -167,7 +214,7 @@ Detiene y elimina los contenedores, pero **conserva los datos** porque los volú
 docker compose down -v
 ```
 
-Además elimina los volúmenes (`resultados-data` y `contenidos-data`): **borra todos los datos** de ambas bases y no se puede deshacer.
+Además elimina los volúmenes (`resultados-data`, `contenidos-data` y `usuarios-data`): **borra todos los datos** de las tres bases y no se puede deshacer.
 
 ### Probar los endpoints
 
@@ -195,6 +242,22 @@ curl -i -X DELETE "http://localhost:9082/api/objetivos/$OA_ID"
 
 Las creaciones deben responder 201 y las consultas 200. El último comando comprueba que el objetivo todavía tiene una actividad asociada y debe responder 400.
 
+Para `ms-usuarios`, con los usuarios de prueba:
+
+```bash
+curl -i -X POST http://localhost:9083/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"correo":"utp@mpaz.cl","password":"Mpaz2026"}'
+
+curl -i -X POST http://localhost:9083/api/auth/registro \
+  -H 'Content-Type: application/json' \
+  -d '{"nombre":"Luis","apellido":"Paz","correo":"luis@mpaz.cl","password":"clave1234","rol":"APODERADO","correoEstudiante":"estudiante@mpaz.cl"}'
+
+curl -i "http://localhost:9083/api/vinculos?estado=PENDIENTE"
+```
+
+El login responde 200 con los permisos de la UTP, el registro 201 y la bandeja muestra la solicitud del nuevo apoderado. Apruébala con `curl -i -X PUT http://localhost:9083/api/vinculos/{id}/aprobar`.
+
 ### Ejecutar los tests
 
 Desde la raíz del clon, ejecuta las pruebas de cada módulo con su propio directorio de trabajo:
@@ -202,6 +265,7 @@ Desde la raíz del clon, ejecuta las pruebas de cada módulo con su propio direc
 ```bash
 (cd ms-resultados && ./mvnw test)
 (cd ms-contenidos && ./mvnw test)
+(cd ms-usuarios && ./mvnw test)
 ```
 
 ### Conectar Android
@@ -210,5 +274,6 @@ Desde el emulador de Android Studio, `10.0.2.2` apunta al equipo anfitrión dond
 
 - Resultados · `http://10.0.2.2:9081/`
 - Contenidos · `http://10.0.2.2:9082/`
+- Usuarios · `http://10.0.2.2:9083/`
 
 El manifiesto Android debe declarar el permiso `android.permission.INTERNET`. Para desarrollo local, la configuración de red de la app debe permitir HTTP sin cifrar hacia el backend, por ejemplo, con `android:usesCleartextTraffic="true"` en el manifiesto de depuración.
