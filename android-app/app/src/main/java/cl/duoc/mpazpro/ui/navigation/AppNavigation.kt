@@ -27,6 +27,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cl.duoc.mpazpro.data.local.preferences.SesionManager
 import cl.duoc.mpazpro.data.local.preferences.SesionStore
+import cl.duoc.mpazpro.domain.usuario.Permiso
+import cl.duoc.mpazpro.ui.screens.apoderado.ApoderadoInicioScreen
+import cl.duoc.mpazpro.ui.screens.apoderado.ProgresoEstudianteScreen
 import cl.duoc.mpazpro.ui.screens.auth.LoginScreen
 import cl.duoc.mpazpro.ui.screens.auth.PerfilScreen
 import cl.duoc.mpazpro.ui.screens.auth.RecuperarPasswordScreen
@@ -38,11 +41,15 @@ import cl.duoc.mpazpro.ui.screens.teacher.DocenteInicioScreen
 import cl.duoc.mpazpro.ui.screens.teacher.ExportReportScreen
 import cl.duoc.mpazpro.ui.screens.teacher.ObjetivosAprendizajeScreen
 import cl.duoc.mpazpro.ui.screens.teacher.TeacherFormScreen
+import cl.duoc.mpazpro.ui.screens.utp.BandejaVinculosScreen
 import cl.duoc.mpazpro.ui.screens.utp.UtpInicioScreen
 import cl.duoc.mpazpro.ui.theme.FondoInstitucional
+import cl.duoc.mpazpro.viewmodel.apoderado.ApoderadoInicioViewModel
+import cl.duoc.mpazpro.viewmodel.apoderado.ProgresoEstudianteViewModel
 import cl.duoc.mpazpro.viewmodel.auth.AuthViewModel
 import cl.duoc.mpazpro.viewmodel.auth.EstadoSesion
 import cl.duoc.mpazpro.viewmodel.auth.PerfilViewModel
+import cl.duoc.mpazpro.viewmodel.utp.BandejaVinculosViewModel
 
 /**
  * Grafo centralizado de navegacion con transiciones fluidas.
@@ -86,6 +93,9 @@ fun AppNavigation(
         }
     }
     val abrirPerfil: () -> Unit = { navController.navigate(AppScreens.Perfil.route) }
+    // Las opciones de la UTP se muestran según el permiso, no según el rol.
+    val puedeValidarVinculos =
+        (sesion as? EstadoSesion.Activa)?.usuario?.tienePermiso(Permiso.VALIDAR_VINCULOS) == true
 
     NavHost(
         navController = navController,
@@ -117,7 +127,8 @@ fun AppNavigation(
         }
     ) {
         cuentaGraph(navController, authViewModel, sesionStore, cerrarSesion)
-        utpGraph(abrirPerfil, cerrarSesion)
+        utpGraph(navController, sesionStore, abrirPerfil, cerrarSesion, puedeValidarVinculos)
+        apoderadoGraph(navController, sesionStore, abrirPerfil, cerrarSesion)
         docenteGraph(navController, abrirPerfil, cerrarSesion)
         estudianteGraph(navController, abrirPerfil, cerrarSesion)
     }
@@ -152,10 +163,38 @@ private fun NavGraphBuilder.cuentaGraph(
     composable(AppScreens.Perfil.route) {
         PerfilDestino(sesionStore, navController, onBack = { navController.popBackStack() }, cerrarSesion)
     }
-    // El inicio del apoderado (progreso de sus estudiantes) llega en el siguiente PR;
-    // por ahora abre su perfil.
+}
+
+/** Rutas del apoderado: sus estudiantes vinculados y el progreso de cada uno. */
+private fun NavGraphBuilder.apoderadoGraph(
+    navController: NavHostController,
+    sesionStore: SesionStore,
+    abrirPerfil: () -> Unit,
+    cerrarSesion: () -> Unit
+) {
     composable(AppScreens.InicioApoderado.route) {
-        PerfilDestino(sesionStore, navController, onBack = null, cerrarSesion)
+        val inicioViewModel: ApoderadoInicioViewModel = viewModel(
+            factory = viewModelFactory { initializer { ApoderadoInicioViewModel(sesionStore) } }
+        )
+        ApoderadoInicioScreen(
+            viewModel = inicioViewModel,
+            onEstudiante = { navController.navigate(AppScreens.ProgresoEstudiante.createRoute(it)) },
+            onPerfil = abrirPerfil,
+            onCerrarSesion = cerrarSesion
+        )
+    }
+    composable(
+        route = AppScreens.ProgresoEstudiante.route,
+        arguments = listOf(navArgument("estudianteId") { type = NavType.IntType })
+    ) { backStackEntry ->
+        val progresoViewModel: ProgresoEstudianteViewModel = viewModel(
+            factory = viewModelFactory { initializer { ProgresoEstudianteViewModel(sesionStore) } }
+        )
+        ProgresoEstudianteScreen(
+            estudianteId = backStackEntry.arguments?.getInt("estudianteId") ?: -1,
+            viewModel = progresoViewModel,
+            onBack = { navController.popBackStack() }
+        )
     }
 }
 
@@ -178,9 +217,27 @@ private fun PerfilDestino(
 }
 
 /** Rutas del perfil UTP. */
-private fun NavGraphBuilder.utpGraph(abrirPerfil: () -> Unit, cerrarSesion: () -> Unit) {
+private fun NavGraphBuilder.utpGraph(
+    navController: NavHostController,
+    sesionStore: SesionStore,
+    abrirPerfil: () -> Unit,
+    cerrarSesion: () -> Unit,
+    puedeValidarVinculos: Boolean
+) {
     composable(AppScreens.InicioUtp.route) {
-        UtpInicioScreen(onPerfil = abrirPerfil, onCerrarSesion = cerrarSesion)
+        UtpInicioScreen(
+            onPerfil = abrirPerfil,
+            onCerrarSesion = cerrarSesion,
+            onSolicitudes = if (puedeValidarVinculos) {
+                { navController.navigate(AppScreens.BandejaVinculos.route) }
+            } else null
+        )
+    }
+    composable(AppScreens.BandejaVinculos.route) {
+        val bandejaViewModel: BandejaVinculosViewModel = viewModel(
+            factory = viewModelFactory { initializer { BandejaVinculosViewModel(sesionStore) } }
+        )
+        BandejaVinculosScreen(viewModel = bandejaViewModel, onBack = { navController.popBackStack() })
     }
 }
 

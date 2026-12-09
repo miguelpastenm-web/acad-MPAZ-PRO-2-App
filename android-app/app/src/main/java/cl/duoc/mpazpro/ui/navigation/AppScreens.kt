@@ -9,6 +9,10 @@ sealed class AppScreens(val route: String) {
     data object RecuperarPassword : AppScreens("recuperar_password")
     data object Perfil : AppScreens("perfil")
     data object InicioApoderado : AppScreens("inicio_apoderado")
+    data object ProgresoEstudiante : AppScreens("progreso_estudiante/{estudianteId}") {
+        fun createRoute(estudianteId: Int) = "progreso_estudiante/$estudianteId"
+    }
+    data object BandejaVinculos : AppScreens("bandeja_vinculos")
     data object InicioUtp : AppScreens("inicio_utp")
     data object InicioDocente : AppScreens("inicio_docente")
     data object FormularioDocente : AppScreens("formulario_docente/{asignaturaId}") {

@@ -43,14 +43,11 @@ interface UsuariosRepository {
 }
 
 /**
- * Implementación con Retrofit. Convierte cada respuesta en un Result: éxito con el dato,
- * o fallo con una [AuthException] que trae el mensaje para la pantalla.
+ * Implementación con Retrofit; los errores HTTP se traducen en [LlamadasUsuarios].
  */
 class UsuariosRemoteRepository(
     private val api: UsuariosApi = RetrofitClient.usuarios.create(UsuariosApi::class.java)
 ) : UsuariosRepository {
-
-    private val gson = Gson()
 
     override suspend fun login(correo: String, password: String): Result<Usuario> =
         ejecutar({ api.login(LoginRequest(correo.trim().lowercase(), password)) }) { it.aDominio() }
@@ -86,15 +83,38 @@ class UsuariosRemoteRepository(
         ejecutarSinCuerpo { api.cambiarPassword(id, CambioPasswordRequest(passwordActual, passwordNueva)) }
 
     private suspend fun <T, R> ejecutar(llamada: suspend () -> Response<T>, convertir: (T) -> R): Result<R> =
+        LlamadasUsuarios.conCuerpo(llamada, convertir)
+
+    private suspend fun ejecutarSinCuerpo(
+        errorDeDatosEsCodigo: Boolean = false,
+        llamada: suspend () -> Response<Unit>
+    ): Result<Unit> = LlamadasUsuarios.sinCuerpo(errorDeDatosEsCodigo, llamada)
+
+}
+
+/** Convierte el usuario del servidor en la subclase de [Usuario] que corresponde a su rol. */
+internal fun UsuarioDto.aDominio(): Usuario {
+    val rolUsuario = Rol.desde(rol) ?: throw AuthException.Rechazada("El servidor envió un rol desconocido: $rol.")
+    return Usuario.crear(rolUsuario, id, nombre, apellido, correo)
+}
+
+/**
+ * Llamadas a ms-usuarios compartidas por los repositorios de cuentas y de vínculos.
+ * Convierten cada respuesta en un Result: éxito con el dato, o fallo con una
+ * [AuthException] que trae el mensaje para la pantalla.
+ */
+internal object LlamadasUsuarios {
+
+    private val gson = Gson()
+
+    suspend fun <T, R> conCuerpo(llamada: suspend () -> Response<T>, convertir: (T) -> R): Result<R> =
         llamar(llamada, errorDeDatosEsCodigo = false) { respuesta ->
             val cuerpo = respuesta.body() ?: throw AuthException.Rechazada("El servidor respondió sin datos.")
             convertir(cuerpo)
         }
 
-    private suspend fun ejecutarSinCuerpo(
-        errorDeDatosEsCodigo: Boolean = false,
-        llamada: suspend () -> Response<Unit>
-    ): Result<Unit> = llamar(llamada, errorDeDatosEsCodigo) { }
+    suspend fun sinCuerpo(errorDeDatosEsCodigo: Boolean, llamada: suspend () -> Response<Unit>): Result<Unit> =
+        llamar(llamada, errorDeDatosEsCodigo) { }
 
     private suspend fun <T, R> llamar(
         llamada: suspend () -> Response<T>,
@@ -132,10 +152,5 @@ class UsuariosRemoteRepository(
         codigo == 400 && errorDeDatosEsCodigo ->
             mensaje?.let { AuthException.CodigoInvalido(it) } ?: AuthException.CodigoInvalido()
         else -> AuthException.Rechazada(mensaje ?: "Error del servidor ($codigo).")
-    }
-
-    private fun UsuarioDto.aDominio(): Usuario {
-        val rolUsuario = Rol.desde(rol) ?: throw AuthException.Rechazada("El servidor envió un rol desconocido: $rol.")
-        return Usuario.crear(rolUsuario, id, nombre, apellido, correo)
     }
 }
