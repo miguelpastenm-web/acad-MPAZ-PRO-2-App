@@ -4,7 +4,7 @@ Aplicación Android en **Kotlin y Jetpack Compose** para la Escuela Escritora Ma
 
 - **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
 - **Evaluación:** Evaluación Final Transversal (EFT)
-- **Versión:** 2.0.0 (`versionCode` 2)
+- **Versión:** 2.0.1 (`versionCode` 3)
 - **Plataforma:** Android 8.0 (API 26) o superior
 
 ---
@@ -92,6 +92,7 @@ Las cuentas de UTP, docentes y estudiantes las crea la UTP (`POST /api/usuarios`
 
 ### Estudiante
 
+- El inicio lo saluda con el nombre de su cuenta ("¡Hola, Martina!"), tomado de la sesión.
 - Ve sus asignaturas y solo los OA autorizados y asignados. El estado de cada OA es simple: ✓ logrado o en proceso.
 - **Desafíos de selección múltiple.** Las alternativas aparecen en orden aleatorio y la retroalimentación es inmediata. El estudiante ve su avance ("Desafío N de M", "Intento N de M") y queda bloqueado al agotar los intentos.
 - Al terminar, el resultado se guarda en Room y se envía a `ms-resultados` por cada OA asignado. Si el servidor no responde, Room lo conserva y el estudiante no ve un error.
@@ -300,7 +301,7 @@ Detén los servicios con `Ctrl+C` en cada terminal. `docker compose down -v` bor
 
 ## Pruebas y cobertura
 
-**App Android:** 334 pruebas unitarias, todas aprobadas. Usan JUnit 4 y 5, Kotest, MockK y kotlinx-coroutines-test, con los servidores simulados.
+**App Android:** 339 pruebas unitarias, todas aprobadas. Usan JUnit 4 y 5, Kotest, MockK y kotlinx-coroutines-test, con los servidores simulados.
 
 ```bash
 cd android-app
@@ -317,7 +318,7 @@ cd android-app
 | `viewmodel.apoderado` | 19 | 100 % | 87,7 % |
 | `viewmodel.utp` | 29 | 98,7 % | 93,5 % |
 | `viewmodel.teacher` | 71 | 98,2 % | 93,0 % |
-| `viewmodel.student` | 73 | 92,9 % | 84,0 % |
+| `viewmodel.student` | 78 | 92,8 % | 84,3 % |
 
 Los paquetes de lógica (`viewmodel`, `data.repository` y `domain.usuario`) superan el 80 %. El total del informe es menor porque incluye las pantallas Compose, que no se cubren con pruebas unitarias JVM. Las rutas de los informes son:
 
@@ -334,7 +335,7 @@ Los paquetes de lógica (`viewmodel`, `data.repository` y `domain.usuario`) supe
 
 Evidencias en `docs/capturas/`:
 
-- [Resumen de las 334 pruebas](docs/capturas/test-resultados-334.jpg)
+- [Resumen de las 339 pruebas](docs/capturas/test-resultados-339.jpg)
 - Cobertura JaCoCo:
   - [total](docs/capturas/jacoco-total.jpg)
   - [`data.repository`](docs/capturas/jacoco-data-repository.jpg)
@@ -347,7 +348,7 @@ Evidencias en `docs/capturas/`:
 
 ## APK firmado y almacén de claves
 
-- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.0.
+- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.1.
 - **Almacén de claves:** `android-app/keystore/mpaz-release.jks`, alias `mpaz`. `signingConfigs` en `android-app/app/build.gradle.kts` lo usa en la variante `release`.
 - **Certificado:** `CN=Miguel Pasten, OU=Informatica, O=Duoc UC, L=Santiago, ST=RM, C=CL`, SHA-256 `f04a4d29898edc6623cd364eeb68a025fa1730839aa6699c783545fbc2e24dfa`, firma con APK Signature Scheme v2.
 - Verificación: [apksigner](docs/capturas/apk-firmado-apksigner.txt) y [keytool](docs/capturas/keystore-jks-keytool.txt).
