@@ -10,6 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.filled.People
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,7 +43,9 @@ import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 @Composable
 fun UtpInicioScreen(
     onPerfil: () -> Unit,
-    onCerrarSesion: () -> Unit
+    onCerrarSesion: () -> Unit,
+    /** null si el usuario no tiene el permiso VALIDAR_VINCULOS: la opción no se muestra. */
+    onSolicitudes: (() -> Unit)? = null
 ) {
     var asignaturaElegida by remember { mutableStateOf<Asignatura?>(null) }
     asignaturaElegida?.let {
@@ -68,6 +74,16 @@ fun UtpInicioScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (onSolicitudes != null) {
+                FilledTonalButton(
+                    onClick = onSolicitudes,
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    Icon(Icons.Default.People, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Solicitudes de apoderados")
+                }
+            }
             Text("Asignaturas de 2.° Básico", style = MaterialTheme.typography.titleLarge)
             Text("Elige una asignatura para crear, editar y autorizar sus objetivos de aprendizaje.")
             Asignaturas.todas.forEach { asignatura ->

@@ -44,7 +44,7 @@ import cl.duoc.mpazpro.viewmodel.auth.PerfilViewModel
  * Perfil común a los cuatro roles: datos personales, cambio de contraseña y cierre de sesión.
  * Lo que se muestra de más depende de los permisos del usuario, no de su rol.
  *
- * @param onBack null cuando el perfil es la pantalla de inicio (apoderado).
+ * @param onBack null si el perfil se abre sin una pantalla anterior.
  */
 @Composable
 fun PerfilScreen(
@@ -87,13 +87,6 @@ fun PerfilScreen(
                 Text(usuario.nombreCompleto, style = MaterialTheme.typography.titleLarge)
                 AssistChip(onClick = {}, label = { Text(usuario.rol.etiqueta) })
             }
-        }
-
-        if (usuario.tienePermiso(Permiso.VER_PROGRESO_VINCULADOS)) {
-            MensajeCuenta(
-                "Tu cuenta está activa. Muy pronto podrás ver aquí el progreso de tus estudiantes vinculados.",
-                TipoMensaje.AVISO
-            )
         }
 
         estado.mensaje?.let { MensajeCuenta(it, TipoMensaje.EXITO) }
