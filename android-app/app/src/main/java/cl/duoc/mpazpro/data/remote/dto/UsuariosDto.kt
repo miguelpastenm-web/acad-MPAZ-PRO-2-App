@@ -40,3 +40,17 @@ data class ErrorDto(
     val mensaje: String? = null,
     val errores: Map<String, String>? = null
 )
+
+/** Solicitud de vínculo tal como la devuelve ms-usuarios. */
+data class VinculoDto(
+    val id: Int,
+    val apoderadoId: Int,
+    val apoderadoNombre: String?,
+    val estudianteId: Int,
+    val estudianteNombre: String?,
+    val estudianteCorreo: String?,
+    val estado: String?,
+    val fechaSolicitud: Long?
+)
+
+data class VinculoRequest(val correoEstudiante: String)
