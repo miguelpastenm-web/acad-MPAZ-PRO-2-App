@@ -1,579 +1,442 @@
 # MPAZ PRO 2.0 — Aplicación móvil de apoyo didáctico
 
-Aplicación móvil Android desarrollada en **Kotlin y Jetpack Compose** para el apoyo pedagógico, la realización de actividades didácticas y el seguimiento de resultados por Objetivos de Aprendizaje (OA) en Segundo Básico de la Escuela Escritora Marcela Paz, ubicada en San Bernardo.
+Aplicación Android en **Kotlin y Jetpack Compose** para la Escuela Escritora Marcela Paz (San Bernardo). Apoya las actividades didácticas y el seguimiento de resultados por Objetivo de Aprendizaje (OA) en Segundo Básico. La app se conecta a tres microservicios Spring Boot que guardan sus datos en MySQL (Docker).
 
-- **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105)
-- **Institución:** Duoc UC
-- **Evaluación:** Evaluaciones Parciales 4 y 5
-- **Plataforma:** Android
-- **Modalidad:** Aplicación Android con persistencia local (Room) e integración con microservicios Spring Boot ejecutados en el computador
-
----
-
-## Integrantes del Equipo
-
-- **Miguel Pastén**
-- **Fabián Aguilar**
+- **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
+- **Evaluación:** Evaluación Final Transversal (EFT)
+- **Versión:** 2.0.0 (`versionCode` 2)
+- **Plataforma:** Android 8.0 (API 26) o superior
 
 ---
 
-## Planificación y Gestión del Proyecto
+## Contenido
 
-El proyecto se desarrolla mediante una metodología de trabajo colaborativo, utilizando herramientas de planificación y control de versiones.
-
-- **Tablero de Planificación (Trello):** [Tablero Trello - MPAZ PRO DSY1105](https://trello.com/b/M2z1OkvY/mpaz-pro-dsy1105)
-- **Repositorio Android:** [MPAZ PRO 2 App](https://github.com/miguelpastenm-web/MPAZ-PRO-2-App)
-- **Estrategia de Versionamiento:** Flujo de trabajo mediante ramas independientes, commits descriptivos e integración de cambios.
-- **Convención de Commits:** Uso de prefijos como `feat`, `fix`, `chore`, `docs` y `refactor`.
-
-La utilización de GitHub y Trello permite registrar el avance del proyecto, organizar las tareas y evidenciar la participación de los integrantes.
-
----
-
-## Contexto Escolar y Problemática
-
-La **Escuela Escritora Marcela Paz** es un establecimiento público, gratuito e inclusivo ubicado en San Bernardo, que atiende a estudiantes desde Pre-Kínder hasta 8.º Básico.
-
-### Diagnóstico de la Situación Actual
-
-En el escenario planteado, las actividades y evaluaciones de las asignaturas principales se gestionan mediante guías impresas. Esta modalidad presenta dificultades como:
-
-- Alta carga de trabajo docente en la preparación, distribución y corrección de actividades.
-- Dificultad para consolidar resultados y mantener un historial organizado por Objetivo de Aprendizaje.
-- Limitaciones para ofrecer retroalimentación inmediata al estudiante.
-- Necesidad de interfaces sencillas y apoyos pedagógicos adecuados para estudiantes que se encuentran en etapas iniciales de lectura.
-
-### Solución Desarrollada (MVP)
-
-**MPAZ PRO 2.0** propone una solución móvil que permite consultar actividades didácticas, responder preguntas de selección múltiple, recibir retroalimentación inmediata y almacenar resultados por Objetivo de Aprendizaje.
-
-La aplicación incorpora formularios para configurar parámetros de evaluación, material de aprendizaje por asignatura, un informe pedagógico general y acceso a recursos nativos del dispositivo.
-
-La app conserva en el dispositivo los parámetros de evaluación, los objetivos asignados y los resultados de las evaluaciones. Utiliza microservicios locales para el catálogo curricular y los resultados, y consulta Dog CEO para el material de aprendizaje de Ciencias Naturales.
-
-Para fines académicos y de demostración, se utilizan actividades precargadas e identificadores de estudiantes simulados.
-
-### Inicio de sesión, roles y usuarios de prueba
-
-La app abre con un **login** contra `ms-usuarios` (`http://10.0.2.2:9083/`). El rol lo define la cuenta: ya no hay una pantalla para elegir perfil. La sesión se guarda en el dispositivo con DataStore, así que al volver a abrir la app se entra directo al inicio del usuario. Cada pantalla de inicio tiene en la barra superior los botones **Mi perfil** y **Cerrar sesión**.
-
-| Rol | Pantalla de inicio | Permisos |
-|---|---|---|
-| Jefatura UTP | Panel UTP (con la bandeja de solicitudes de apoderados) | Gestionar contenidos, gestionar usuarios, validar vínculos y editar perfil. |
-| Docente | Panel Docente | Asignar OA, ver informes y editar perfil. |
-| Estudiante | Mis asignaturas | Resolver evaluaciones, ver su propio progreso y editar perfil. |
-| Apoderado | Mis estudiantes | Ver el progreso de sus estudiantes vinculados y editar perfil. |
-
-Usuarios de prueba (los crea `ms-usuarios` con la base vacía), todos con la contraseña `Mpaz2026`:
-
-| Correo | Rol |
-|---|---|
-| `utp@mpaz.cl` | Jefatura UTP |
-| `docente@mpaz.cl` | Docente |
-| `estudiante@mpaz.cl` | Estudiante (id 1, el mismo estudiante de ejemplo de la app) |
-| `apoderado@mpaz.cl` | Apoderado, ya vinculado con el estudiante |
-
-Pantallas de cuenta:
-
-- **Login.** Correo y contraseña con validación por campo, botón para mostrar u ocultar la contraseña y enlaces a registro y recuperación. Los errores del servidor se muestran con un mensaje claro: credenciales incorrectas, cuenta pendiente o servidor apagado.
-- **Registro de apoderado.** Es el único registro público. Pide nombre, apellido, correo, contraseña (8 caracteres o más, con una letra y un número), confirmación y el correo del estudiante. La cuenta queda **pendiente de validación por la UTP**: hasta que la UTP apruebe el vínculo, el login responde "Tu cuenta está pendiente de validación por la UTP". Las cuentas de UTP, docentes y estudiantes las crea la UTP.
-- **Recuperar contraseña.** Paso 1: el correo. Paso 2: el código de 6 dígitos y la nueva contraseña. Como el MVP no tiene servidor de correo, la app muestra el código que devuelve `ms-usuarios` como un correo simulado; vence en 10 minutos y sirve una sola vez.
-- **Mi perfil.** Disponible para los cuatro roles: edita nombre, apellido y correo, y cambia la contraseña con la actual. El estudiante tiene además el acceso a la foto de su credencial (cámara).
-
-### Apoderado y bandeja de la UTP
-
-El flujo de vínculos es **Registro del apoderado → Aprobación de la UTP → Seguimiento del apoderado**:
-
-1. El apoderado crea su cuenta e indica el correo del estudiante. La cuenta queda inactiva y la solicitud, `PENDIENTE`.
-2. La UTP entra a **Panel UTP → Solicitudes de apoderados**. La bandeja muestra cada solicitud pendiente, de la más antigua a la más nueva, con el apoderado, el estudiante, su correo y la fecha. **Aprobar** activa la cuenta del apoderado. **Rechazar** pide confirmación. Después de cada acción la lista se refresca. La opción solo aparece con el permiso `VALIDAR_VINCULOS`.
-3. El apoderado inicia sesión y llega a **Mis estudiantes**:
-   - **Estudiantes vinculados:** solo los que tienen vínculo `APROBADO` (`GET /api/usuarios/{id}/estudiantes`).
-   - **Mis solicitudes:** las que siguen pendientes o fueron rechazadas, con su estado.
-   - **Solicitar vínculo con otro estudiante:** pide el correo del estudiante y crea una solicitud nueva para la UTP.
-4. Al tocar un estudiante se abre su **progreso en solo lectura**, agrupado por asignatura y objetivo. Los nombres de los objetivos vienen de `ms-contenidos` y el estado de `ms-resultados`. Se usa la misma regla que ve el docente: **Logrado** (2 resultados o más y promedio de 60 o más), **Refuerzo** o **En proceso**. Se muestran los objetivos autorizados y los que ya tienen resultados del estudiante.
-
-Estas pantallas exigen el permiso `VER_PROGRESO_VINCULADOS`, y el detalle además comprueba que el estudiante esté vinculado al apoderado. Si un servicio no responde, la app lo indica:
-
-- Sin `ms-usuarios`, no se puede verificar el vínculo.
-- Sin `ms-contenidos`, no se pueden mostrar los objetivos.
-- Sin `ms-resultados`, se muestran los objetivos con el aviso de que falta el rendimiento.
-
-`VinculosRepository` es una interfaz; su implementación es `VinculosRemoteRepository`. Los ViewModels son `ApoderadoInicioViewModel`, `ProgresoEstudianteViewModel` y `BandejaVinculosViewModel`.
-
-#### Diseño orientado a objetos
-
-En `domain/usuario/`: `Usuario` es una clase abstracta y cada rol es una subclase (`UsuarioUtp`, `UsuarioDocente`, `UsuarioEstudiante`, `UsuarioApoderado`) que sobrescribe `permisos()` y `rutaInicio()`. La navegación llama a `usuario.rutaInicio()` sin preguntar por el rol, y las pantallas consultan `usuario.tienePermiso(...)`. Los errores llegan como la excepción sellada `AuthException` (`CredencialesInvalidas`, `CuentaPendiente`, `CorreoYaRegistrado`, `CodigoInvalido`, `SinConexion`), cada una con el texto que se muestra en pantalla. `UsuariosRepository` es una interfaz; su implementación con Retrofit es `UsuariosRemoteRepository`.
-
-### Perfiles y flujo
-
-Cada perfil tiene su propio grafo de navegación y su pantalla de inicio. El flujo del caso es **Autorización UTP → Asignación Docente → Ejecución Estudiante**:
-
-| Perfil | Qué hace | Qué no hace |
-|---|---|---|
-| **Jefatura UTP** | Elige una de las 4 asignaturas y crea, edita y autoriza sus objetivos de aprendizaje (OA) y actividades. | No ve resultados de alumnos. |
-| **Docente** | Elige su asignatura al entrar. Ve los OA autorizados por UTP, marca cuáles asigna al curso y consulta el rendimiento por OA (intentos, promedio y *Logrado* / *Refuerzo*). Configura parámetros de evaluación y exporta informes con su observación. | No crea ni edita OA. |
-| **Estudiante** | Ve sus asignaturas y solo los OA que el docente asignó. Resuelve las actividades y ve un estado simple por OA (✓ logrado / en proceso). | No ve puntajes, promedios ni informes. |
-
-Detalles del flujo:
-
-- **Asignación.** Un OA asignado es un OA autorizado de la asignatura que el docente marcó. La selección se guarda en SharedPreferences, por asignatura, junto a los parámetros de evaluación.
-- **Resultados.** Al terminar una evaluación, la app guarda el resultado en Room y, además, intenta enviarlo a `ms-resultados` por cada OA asignado. Si el servidor no responde, el estudiante no ve ningún error y Room conserva el resultado.
-- **Estado del OA.** El docente y el estudiante consultan `GET /api/resultados/aprobacion?estudianteId=X&oaId=Y`. El servidor responde `intentos`, `promedio` y `aprobado`, con una regla simple: al menos 2 resultados y promedio de puntaje de 60 o más. El estudiante solo recibe el resultado como ✓ o "en proceso".
-- **Alcance.** Es un MVP con datos ficticios. La app apoya al docente y no lo reemplaza; no genera diagnósticos automáticos.
+1. [Problema y solución](#problema-y-solución)
+2. [Roles y permisos](#roles-y-permisos)
+3. [Funcionalidades](#funcionalidades)
+4. [Arquitectura](#arquitectura)
+5. [Almacenamiento local y externo](#almacenamiento-local-y-externo)
+6. [Recursos nativos y permisos](#recursos-nativos-y-permisos)
+7. [API externa Dog CEO](#api-externa-dog-ceo)
+8. [Microservicios y endpoints](#microservicios-y-endpoints)
+9. [Ejecución desde cero](#ejecución-desde-cero)
+10. [Usuarios de prueba](#usuarios-de-prueba)
+11. [Pruebas y cobertura](#pruebas-y-cobertura)
+12. [APK firmado y almacén de claves](#apk-firmado-y-almacén-de-claves)
+13. [Capturas](#capturas)
+14. [Estructura del repositorio](#estructura-del-repositorio)
+15. [Limitaciones y mejoras](#limitaciones-y-mejoras)
+16. [Autoría](#autoría)
 
 ---
 
-## Tecnologías Utilizadas
+## Problema y solución
 
-- **Lenguaje de programación:** Kotlin.
-- **Plataforma:** Android.
-- **SDK de Android.** API 35 para compilar y como destino. API 26 (Android 8.0) como mínimo.
-- **Interfaz de usuario.** Jetpack Compose, Material 3 y Navigation Compose.
-- **Arquitectura:** MVVM (Model-View-ViewModel) con separación de responsabilidades.
-- **Persistencia local.** Room sobre SQLite, con KSP para generar las implementaciones.
-- **Preferencias locales:** SharedPreferences.
-- **Estado de la interfaz.** AndroidX Lifecycle y ViewModel con `StateFlow`.
-- **Concurrencia:** Kotlin Coroutines.
-- **Red.** Retrofit 2.11 con Gson y OkHttp.
-- **Backend local:** Spring Boot 3 (Java 17) con MySQL en Docker (perfil `h2` opcional), carpeta [`backend/`](backend/) de este mismo repositorio.
-- **Pruebas.** JUnit 4 y JUnit 5, Kotest, MockK y kotlinx-coroutines-test. El módulo declara AndroidX Test, Espresso y Compose UI Test para las pruebas instrumentadas.
-- **Cobertura:** JaCoCo (reporte de Android Gradle Plugin).
-- **Acceso a datos:** DAO y patrón Repository.
-- **Animaciones:** AnimatedVisibility, transiciones Fade/Slide y animateContentSize.
-- **Recursos nativos:** Cámara del dispositivo y Storage Access Framework (SAF).
-- **Control de versiones:** Git y GitHub.
-- **Planificación del trabajo:** Trello.
-- **Entorno de desarrollo:** Android Studio.
-- **Compilación.** JDK 17, Gradle Wrapper 8.13 y Android Gradle Plugin 8.13.1. Las versiones de las dependencias están en [gradle/libs.versions.toml](gradle/libs.versions.toml).
+En el escenario de la escuela, las actividades y evaluaciones se gestionan con guías impresas. Esto genera:
 
----
+- Alta carga docente para preparar, repartir y corregir actividades.
+- Resultados dispersos, sin historial por Objetivo de Aprendizaje.
+- Retroalimentación tardía para el estudiante.
+- Dificultad para que las familias conozcan el avance.
 
-## Funcionalidades Principales Implementadas
+**MPAZ PRO 2.0** reemplaza ese flujo con cuatro etapas:
 
-### 1. Gestión de Actividades Curriculares
+1. La **UTP** autoriza los objetivos y sus actividades.
+2. El **docente** asigna esos objetivos al curso y define las reglas de evaluación.
+3. El **estudiante** resuelve las actividades y recibe retroalimentación inmediata.
+4. El **apoderado** sigue el progreso de su estudiante cuando la UTP valida el vínculo.
 
-La aplicación incorpora actividades didácticas para cuatro asignaturas de Segundo Básico:
+Es un MVP académico con datos ficticios: la app apoya al docente, no lo reemplaza, y no genera diagnósticos automáticos.
 
-- Lenguaje y Comunicación.
-- Matemática.
-- Ciencias Naturales.
-- Historia y Geografía.
+## Roles y permisos
 
-El catálogo que usa el estudiante viene de `ms-contenidos`; Room conserva sus tablas y las ocho actividades precargadas, pero la pantalla del estudiante ya no las muestra. En **Jefatura UTP → asignatura**, la UTP puede listar, crear, editar y eliminar los objetivos de la asignatura seleccionada y las actividades de cada objetivo. También cambia la autorización del objetivo. El catálogo se guarda en `ms-contenidos`.
+La app abre con un **login** contra `ms-usuarios`. El rol lo define la cuenta, y la sesión queda guardada en el dispositivo (DataStore). Cada pantalla de inicio tiene los botones **Mi perfil** y **Cerrar sesión**.
 
-### 2. Formularios con Validaciones Desacopladas
+| Rol | Pantalla de inicio | Qué puede hacer | Qué no puede hacer | Permisos |
+|---|---|---|---|---|
+| **Jefatura UTP** | Panel UTP | Crear, editar, eliminar y autorizar los OA y actividades de las 4 asignaturas. Aprobar o rechazar las solicitudes de vínculo de apoderados. | Ver resultados de estudiantes. | `GESTIONAR_CONTENIDOS`, `GESTIONAR_USUARIOS`, `VALIDAR_VINCULOS`, `EDITAR_PERFIL` |
+| **Docente** | Panel Docente | Elegir su asignatura, asignar al curso los OA autorizados, configurar parámetros de evaluación, ver el rendimiento por OA y generar o exportar el informe pedagógico con su observación. | Crear o editar OA. | `ASIGNAR_OA`, `VER_INFORMES`, `EDITAR_PERFIL` |
+| **Estudiante** | Mis asignaturas | Ver solo los OA asignados, resolver desafíos con intentos limitados, escuchar instrucciones, abrir material de aprendizaje y tomar la foto de su credencial. | Ver puntajes, promedios o informes. | `RESOLVER_EVALUACION`, `VER_PROGRESO_PROPIO`, `EDITAR_PERFIL` |
+| **Apoderado** | Mis estudiantes | Registrarse, solicitar vínculos con estudiantes y ver en solo lectura el progreso de los estudiantes aprobados por la UTP. | Ver estudiantes no vinculados. | `VER_PROGRESO_VINCULADOS`, `EDITAR_PERFIL` |
 
-El formulario docente permite ingresar y configurar:
+Las cuentas de UTP, docentes y estudiantes las crea la UTP (`POST /api/usuarios`). El único registro público es el del apoderado.
 
-- Asignatura a evaluar (la que el docente elige al entrar; los parámetros se guardan por asignatura).
-- Nombre del docente.
-- Código o identificador institucional.
-- Máximo de intentos permitido, entre 1 y 5.
-- Fecha límite de rendición.
-- Confirmación de los parámetros mediante Checkbox.
+## Funcionalidades
 
-La validación se encuentra centralizada en `TeacherFormViewModel`, separando la lógica de negocio de los componentes visuales.
+### Cuenta y sesión
 
-Se implementaron las siguientes verificaciones:
+- **Login** con validación por campo y botón para mostrar u ocultar la contraseña. Los errores se muestran con un mensaje claro: credenciales incorrectas, cuenta pendiente o servidor apagado.
+- **Registro de apoderado.** Pide nombre, apellido, correo, contraseña (8 caracteres o más, con una letra y un número), confirmación y correo del estudiante. La cuenta queda **pendiente de validación por la UTP**.
+- **Recuperar contraseña en 2 pasos.** No hay servidor de correo, así que la app muestra el código de 6 dígitos que entrega `ms-usuarios` como un correo simulado. El código vence en 10 minutos y sirve una sola vez.
+- **Mi perfil** para los 4 roles: edita nombre, apellido y correo, y cambia la contraseña.
 
-- Campos obligatorios.
-- Longitud mínima del nombre y código docente.
-- Valores numéricos dentro del rango permitido.
-- Formato de fecha `AAAA-MM-DD`.
-- Rechazo de fechas inexistentes o anteriores a la fecha actual.
-- Confirmación obligatoria antes de aceptar los parámetros.
+### UTP
 
-Cuando existen errores, los campos muestran mensajes específicos e indicadores visuales. Cuando los datos son válidos, aparece una confirmación mediante una animación.
+- **Catálogo curricular.** Desde Panel UTP → asignatura, administra los objetivos (código Mineduc, descripción, autorizado o borrador) y sus actividades de selección múltiple en `ms-contenidos`.
+- **Solicitudes de apoderados.** Bandeja con las solicitudes `PENDIENTE`, de la más antigua a la más nueva, con apoderado, estudiante, correo y fecha.
+  - **Aprobar** activa la cuenta del apoderado.
+  - **Rechazar** pide confirmación.
+  - La lista se refresca después de cada acción.
 
-El estudiante solo puede evaluarse en una asignatura con parámetros guardados; sin ellos ve "Tu docente aún no habilitó esta evaluación". El máximo de intentos se aplica al estudiante simulado y la fecha límite se valida al guardar y se muestra al estudiante. Si el docente guarda los parámetros sin haber asignado objetivos, el formulario lo avisa.
+### Docente
 
-### 3. Actividades Interactivas para Estudiantes
+- **Objetivos de aprendizaje.** Ve los OA autorizados de su asignatura, marca cuáles asigna al curso y consulta su rendimiento: resultados, promedio y estado.
+- **Parámetros de evaluación.** Formulario por asignatura con validaciones desacopladas en `TeacherFormViewModel`. Los campos son nombre, código o correo, máximo de intentos (1 a 5) y fecha límite (`AAAA-MM-DD`, no anterior a hoy), con una confirmación obligatoria.
+- **Informe pedagógico general (JSON).** Reúne los resultados de `ms-resultados` y los objetivos de `ms-contenidos`. Incluye:
+  - Puntaje global.
+  - Desglose por asignatura y OA.
+  - Fortalezas y áreas de refuerzo.
+  - La observación del docente.
 
-La pantalla `StudentActivityScreen` consulta en `ms-contenidos` las actividades de los objetivos autorizados por UTP y asignados por el docente en la asignatura. Si no hay conexión muestra "No se pudo conectar. Intenta de nuevo."; si un objetivo no tiene actividades, lo indica y el botón de la asignatura se deshabilita cuando ningún objetivo las tiene.
+  Se guarda en el almacenamiento privado o se exporta con el gestor de archivos (SAF).
 
-Sus características incluyen:
+### Estudiante
 
-- Presentación de preguntas de selección múltiple.
-- Alternativas de respuesta según las opciones disponibles en cada actividad.
-- Distribución aleatoria de las alternativas mediante `shuffled()`.
-- Verificación de la respuesta seleccionada.
-- Retroalimentación visual inmediata.
-- Indicador de avance entre actividades.
-- Navegación progresiva entre desafíos.
-- Objetivo que se está evaluando y texto "Intento N de M" durante la evaluación.
-- Posibilidad de iniciar una nueva evaluación al finalizar, solo si quedan intentos.
-- Bloqueo con "Ya usaste tus intentos disponibles" cuando se alcanza el máximo. Los intentos usados se muestran como "Intentos usados: K de M" y nunca superan el máximo, aunque el docente lo baje después.
-- Saludo neutro "¡Hola, estudiante!" hasta que el estudiante personaliza su perfil.
+- Ve sus asignaturas y solo los OA autorizados y asignados. El estado de cada OA es simple: ✓ logrado o en proceso.
+- **Desafíos de selección múltiple.** Las alternativas aparecen en orden aleatorio y la retroalimentación es inmediata. El estudiante ve su avance ("Desafío N de M", "Intento N de M") y queda bloqueado al agotar los intentos.
+- Al terminar, el resultado se guarda en Room y se envía a `ms-resultados` por cada OA asignado. Si el servidor no responde, Room lo conserva y el estudiante no ve un error.
+- **Escuchar instrucción** con Text-to-Speech y **material de aprendizaje** (Dog CEO) en Ciencias Naturales.
+- **Credencial escolar** con foto tomada por la cámara.
 
-Las respuestas se registran temporalmente durante la evaluación y luego se envían al ViewModel para calcular los resultados.
+### Apoderado
 
-### 4. Material de aprendizaje por asignatura
+- **Mis estudiantes:**
+  - Estudiantes con vínculo aprobado.
+  - Solicitudes pendientes o rechazadas, con su estado.
+  - Botón para pedir un vínculo con otro estudiante.
+- **Progreso del estudiante** en solo lectura, por asignatura y OA. Usa la misma regla del docente: **Logrado** (2 resultados o más y promedio de 60 o más), **Refuerzo** o **En proceso**. Antes de mostrarlo, comprueba que el estudiante esté vinculado.
+- Si un servicio no responde, la pantalla lo indica:
+  - Sin `ms-resultados`, muestra los objetivos sin rendimiento.
+  - Sin `ms-contenidos` o `ms-usuarios`, muestra un mensaje de error.
 
-Cada tarjeta de asignatura del estudiante tiene el botón **Material de aprendizaje**, independiente de "Iniciar Desafío".
+### Regla de aprobación
 
-- En **Ciencias Naturales** abre el recurso de observación de perros (Dog CEO): foto aleatoria, preguntas para observar y describir, y botón para ver otro perro.
-- En las demás asignaturas el botón está deshabilitado y dice "Material de aprendizaje: disponible próximamente".
+`ms-resultados` calcula `GET /api/resultados/aprobacion?estudianteId&oaId`:
 
-La evaluación ya no incluye el recurso ni la ayuda guiada. Si Dog CEO falla, el recurso muestra un mensaje y permite reintentar.
+- Con menos de 2 resultados, el OA queda **En proceso**.
+- Con 2 o más, queda **Logrado** si el promedio es 60 o más, y **Refuerzo** si es menor.
 
-### 5. Arquitectura MVVM y Persistencia con Room
+La misma función (`estadoRendimiento`) se usa en las vistas del docente y del apoderado.
 
-El proyecto utiliza una estructura modular que separa la interfaz de usuario, la lógica de presentación y el almacenamiento.
+## Arquitectura
 
-Las principales entidades utilizadas son:
-
-- `DocenteEntity`
-- `ObjetivoAprendizajeEntity`
-- `ActividadEntity`
-- `ResultadoPruebaEntity`
-
-Entre los componentes relevantes se encuentran:
-
-- **AppDatabase:** Configuración principal de Room.
-- **DAO:** Interfaces para ejecutar operaciones sobre las tablas.
-- **AppRepository:** Centraliza las operaciones de acceso a datos.
-- **StudentActivityViewModel:** Administra la carga de actividades, respuestas y resultados.
-- **TeacherFormViewModel:** Gestiona el estado y las validaciones del formulario docente.
-
-Para administrar cambios en la estructura de la base de datos se implementó `MIGRATION_1_2`, que incorpora tres columnas de alternativas incorrectas a las actividades existentes sin eliminar sus registros.
-
-### 6. Registro y Persistencia de Resultados
-
-Al finalizar una evaluación, la aplicación:
-
-1. Comprueba que las actividades estén respondidas.
-2. Agrupa las preguntas según su Objetivo de Aprendizaje.
-3. Calcula los aciertos por objetivo.
-4. Obtiene el porcentaje de logro correspondiente.
-5. Guarda los resultados mediante el repositorio y Room, y los envía a `ms-resultados` por cada objetivo asignado (si el servidor no responde, Room los conserva y el estudiante no ve error).
-
-Los resultados se almacenan en la tabla `resultados_prueba` y contienen:
-
-- Identificador del registro.
-- Identificador ficticio del estudiante.
-- Identificador del Objetivo de Aprendizaje.
-- Puntaje obtenido.
-- Campo de intentos utilizados.
-- Fecha de registro.
-
-Se utiliza una operación de inserción múltiple para guardar conjuntamente los resultados de una evaluación.
-
-Los registros permanecen almacenados después de cerrar y volver a abrir la aplicación.
-
-Room registra el número de intento por objetivo para el estudiante simulado. Los resultados e intentos de las actividades remotas se agrupan por el objetivo local de cada asignatura.
-
-### 7. Informe pedagógico general (perfil docente)
-
-Desde **Docente → Informes y observaciones** (siempre disponible, sin elegir asignatura) se genera un informe JSON general del estudiante. Reúne los resultados de `ms-resultados` y los objetivos de `ms-contenidos`.
-
-El informe incluye:
-
-- Establecimiento, comuna, nivel y curso.
-- **Puntaje global:** promedio de todos los resultados del estudiante.
-- **Desglose por asignatura:** para cada objetivo con resultados, los resultados registrados, el promedio y el estado (*Logrado*, *Refuerzo* o *En proceso*).
-- **Fortalezas:** objetivos logrados.
-- **Áreas de refuerzo:** objetivos con 2 o más resultados y promedio menor a 60.
-- **Observación del docente:** texto libre que el docente escribe antes de guardar o exportar.
-
-El estado se calcula con la misma regla simple que `/api/resultados/aprobacion`: menos de 2 resultados es *En proceso*; con 2 o más, *Logrado* si el promedio es 60 o más y *Refuerzo* si es menor. La clasificación no es un diagnóstico automático: apoya la revisión del docente. Si los servicios no responden, la pantalla lo informa y permite reintentar.
-
-### 8. Almacenamiento y Exportación de Reportes
-
-MPAZ PRO incorpora dos mecanismos de almacenamiento:
-
-**Almacenamiento privado de la aplicación**
-
-Permite generar y guardar reportes JSON dentro del almacenamiento interno de Android.
-
-**Exportación mediante Storage Access Framework (SAF)**
-
-Permite seleccionar una ubicación y guardar el documento mediante el gestor de archivos del dispositivo.
-
-Ambos guardan el informe pedagógico general descrito en la sección 7, con el nombre de archivo que elige el docente.
-
-Ambos métodos fueron probados durante el desarrollo.
-
-### 9. Integración de Recursos Nativos
-
-Se implementó acceso a recursos nativos de Android:
-
-**Cámara del dispositivo**
-
-La aplicación permite capturar una fotografía para el perfil y conservarla en el almacenamiento privado de la aplicación.
-
-**Storage Access Framework**
-
-Se utiliza para exportar reportes JSON a ubicaciones seleccionadas por el usuario.
-
-Estas funcionalidades utilizan mecanismos nativos de Android y contratos de actividad.
-
-### 10. Interfaz Adaptada y Animaciones
-
-La interfaz utiliza componentes de Material Design 3 con un diseño orientado a facilitar la navegación y la lectura.
-
-Entre los elementos implementados se encuentran:
-
-- Tipografías legibles.
-- Botones amplios.
-- Indicadores de carga.
-- Mensajes de error y confirmación.
-- Retroalimentación mediante colores e iconos.
-- Animaciones de entrada y salida.
-- Diálogo del material de aprendizaje.
-- Transiciones visuales entre actividades.
-
-Se utilizan componentes como `AnimatedVisibility`, `CircularProgressIndicator` y `animateContentSize`.
-
-El botón **Escuchar Instrucción** usa Text-to-Speech de Android cuando el motor admite español.
-
----
-
-## Microservicios y configuración del emulador
-
-Los tres servicios son aplicaciones Spring Boot 3 (Java 17), cada uno con su propia base MySQL en Docker (el perfil `h2` permite ejecutarlos sin Docker). El código y los contratos están en [`backend/`](backend/) (ver [backend/README.md](backend/README.md)).
-
-| Servicio | URL base en el emulador | Rutas que consume Android |
-|---|---|---|
-| `ms-resultados` | `http://10.0.2.2:9081/` | `/api/resultados` (GET y POST), `/api/resultados/{id}` (GET, PUT y DELETE) y `/api/resultados/aprobacion?estudianteId&oaId` (GET). El listado admite `estudianteId` u `oaId` como filtros. |
-| `ms-contenidos` | `http://10.0.2.2:9082/` | `/api/objetivos` y `/api/actividades` (GET y POST), y sus rutas `/{id}` (GET, PUT y DELETE). El listado de actividades admite el filtro `oaId`. |
-| `ms-usuarios` | `http://10.0.2.2:9083/` | `/api/auth/registro`, `/api/auth/login`, `/api/auth/recuperar` y `/api/auth/restablecer` (POST); `/api/usuarios` y `/api/usuarios/{id}` (perfil y gestión de cuentas); `/api/vinculos` (bandeja de la UTP) y `/api/usuarios/{apoderadoId}/estudiantes`. Detalle en [backend/README.md](backend/README.md). |
-
-Las URL están definidas en `android-app/app/src/main/java/cl/duoc/mpazpro/data/remote/RetrofitClient.kt`. En el emulador estándar, `10.0.2.2` apunta al equipo anfitrión. En un teléfono físico conectado a la misma red, sustituye `10.0.2.2` por la IP del anfitrión en las dos URL locales y recompila. El manifiesto declara el permiso `INTERNET` y permite el tráfico HTTP de desarrollo.
-
-Instala JDK 17 en el anfitrión. Cada servicio incluye su Maven Wrapper (`mvnw`), que descarga Maven la primera vez. Desde la raíz del repositorio, ejecuta cada servicio desde su propia carpeta, en terminales distintas.
-
-Terminal de resultados (9081)
-
-```bash
-cd backend/ms-resultados
-./mvnw spring-boot:run
+```text
+┌────────────────────────── App Android (Kotlin, Compose) ──────────────────────────┐
+│  ui/        Pantallas Compose y navegación (por permisos; inicio = usuario.rutaInicio())│
+│  viewmodel/ Estado con StateFlow y validaciones (auth, apoderado, utp, teacher, student)│
+│  domain/    Usuario abstracto + 4 subclases, Permiso, Rol, Vinculo, AuthException       │
+│  data/      Repositorios (interfaces + Retrofit), Room, SharedPreferences, DataStore    │
+└───────────────┬───────────────────────┬───────────────────────┬──────────────────────┘
+                │ HTTP (10.0.2.2)        │                        │ HTTPS
+       ┌────────▼────────┐  ┌───────────▼─────────┐  ┌───────────▼─────────┐  ┌─────────────┐
+       │ ms-resultados   │  │ ms-contenidos       │  │ ms-usuarios         │  │ Dog CEO API │
+       │ :9081           │  │ :9082               │  │ :9083               │  └─────────────┘
+       │ resultadosdb    │  │ contenidosdb        │  │ usuariosdb          │
+       │ MySQL :3307     │  │ MySQL :3308         │  │ MySQL :3309         │
+       └─────────────────┘  └─────────────────────┘  └─────────────────────┘
 ```
 
-Terminal de contenidos (9082)
+- **App: MVVM con capa domain.** Las pantallas solo observan el `StateFlow` de su ViewModel. Los ViewModels dependen de repositorios: `UsuariosRepository` y `VinculosRepository` son interfaces, y su implementación usa Retrofit. Esto permite probarlos con MockK.
+- **POO en `domain/usuario/`:**
+  - `Usuario` es una clase abstracta. `UsuarioUtp`, `UsuarioDocente`, `UsuarioEstudiante` y `UsuarioApoderado` sobrescriben `permisos()` y `rutaInicio()`.
+  - La navegación llama a `usuario.rutaInicio()` sin un `when` por rol, y las opciones se muestran con `usuario.tienePermiso(...)`.
+  - Los errores son la excepción sellada `AuthException` (`CredencialesInvalidas`, `CuentaPendiente`, `CorreoYaRegistrado`, `CodigoInvalido`, `SinConexion`, `Rechazada`), cada una con su mensaje para la pantalla.
+- **Backend: tres microservicios independientes.**
+  - Usan Spring Boot 3.3.5 y Java 17, y cada uno es dueño de su base MySQL 8.4.
+  - Están organizados en capas: `controller`, `service`, `repository`, `model`, `dto` y `exception`.
+  - No se llaman entre sí; la app combina sus datos.
+  - En `ms-usuarios`, `Usuario` también es una clase abstracta con una subclase por rol (herencia `SINGLE_TABLE`). Las contraseñas se guardan con BCrypt.
+
+## Almacenamiento local y externo
+
+| Dónde | Qué guarda | Por qué |
+|---|---|---|
+| **Room (SQLite)**, tabla `resultados_prueba` y catálogo local | Resultados de cada evaluación e intentos usados por OA. | La evaluación no depende de la red: el resultado queda guardado aunque `ms-resultados` esté apagado, y el control de intentos funciona sin conexión. |
+| **SharedPreferences** | Parámetros de evaluación y OA asignados por asignatura, y nombre del perfil del estudiante. | Son pocos datos de configuración, clave-valor y propios del dispositivo. |
+| **DataStore Preferences** | Sesión del usuario: id, rol, nombre y correo. | Es asíncrono y seguro para corrutinas. Permite reabrir la app sin pedir el login. |
+| **Almacenamiento interno** (`filesDir`) | Foto de la credencial y reportes JSON guardados en memoria local. | Son archivos privados de la app que no necesitan permisos de almacenamiento. |
+| **MySQL en Docker** (una base por microservicio) | Catálogo de OA y actividades, resultados de todos los estudiantes, y usuarios con sus vínculos. | Son datos compartidos entre roles y dispositivos. La UTP, el docente, el estudiante y el apoderado deben ver la misma información. |
+
+## Recursos nativos y permisos
+
+| Recurso | Uso | Permiso o mecanismo |
+|---|---|---|
+| **Cámara** | Foto de la credencial escolar (Mi perfil → Foto de mi credencial). | `android.permission.CAMERA`, solicitado en tiempo de ejecución; `TakePicturePreview`. La cámara se declara como opcional (`required="false"`). |
+| **Storage Access Framework** | Exportar el informe JSON a la carpeta que elija el docente. | `CreateDocument`. No necesita permisos de almacenamiento. |
+| **Text-to-Speech** | Botón "Escuchar instrucción" en los desafíos. | Motor TTS del sistema en español; declarado en `<queries>` para Android 11+. |
+| **Red** | Microservicios locales y Dog CEO. | `android.permission.INTERNET`; tráfico HTTP habilitado para el backend local de desarrollo. |
+
+## API externa Dog CEO
+
+En **Ciencias Naturales**, el botón **Material de aprendizaje** abre una foto aleatoria de un perro con preguntas para observar y describir. `DogCeoApi` consulta `GET https://dog.ceo/api/breeds/image/random`, sin autenticación, y `DogCeoRepository` descarga la imagen. El recurso indica cuando está cargando, permite pedir otra foto y ofrece reintentar si falla. La evaluación no depende de él. [Documentación de Dog CEO](https://dog.ceo/dog-api/documentation/random)
+
+## Microservicios y endpoints
+
+| Servicio | Puerto | Base MySQL | URL en el emulador | Responsabilidad |
+|---|---:|---|---|---|
+| `ms-resultados` | 9081 | `resultadosdb` (`localhost:3307`) | `http://10.0.2.2:9081/` | Resultados y regla de aprobación. |
+| `ms-contenidos` | 9082 | `contenidosdb` (`localhost:3308`) | `http://10.0.2.2:9082/` | Objetivos de aprendizaje y actividades. |
+| `ms-usuarios` | 9083 | `usuariosdb` (`localhost:3309`) | `http://10.0.2.2:9083/` | Usuarios, roles, login, recuperación y vínculos de apoderados. |
+
+La lista completa de endpoints, con métodos, códigos de respuesta, reglas y ejemplos `curl`, está en **[backend/README.md](backend/README.md)**. Las URL de la app están en `android-app/app/src/main/java/cl/duoc/mpazpro/data/remote/RetrofitClient.kt`. En el emulador, `10.0.2.2` apunta al computador anfitrión. En un teléfono físico, cambia esa dirección por la IP del computador y recompila.
+
+## Ejecución desde cero
+
+### Requisitos
+
+- Git, **JDK 17** y **Docker** con el plugin Compose.
+- Android Studio con Android SDK Platform 35, o solo el SDK más un emulador con Android 8.0 (API 26) o superior.
+- Conexión a Internet en la primera ejecución, para descargar las dependencias de Gradle y Maven y las imágenes de MySQL.
+
+### 1. Clonar
 
 ```bash
-cd backend/ms-contenidos
-./mvnw spring-boot:run
+git clone https://github.com/miguelpastenm-web/acad-MPAZ-PRO-2-App.git
+cd acad-MPAZ-PRO-2-App
 ```
 
-Terminal de usuarios (9083)
+### 2. Levantar las bases MySQL
+
+Desde `backend/`, levanta los tres contenedores MySQL (`mpaz-db-resultados`, `mpaz-db-contenidos` y `mpaz-db-usuarios`, en los puertos 3307 a 3309):
 
 ```bash
-cd backend/ms-usuarios
-./mvnw spring-boot:run
+cd backend
+docker compose up -d
+docker compose ps
 ```
 
-Para usar MySQL, levanta primero las bases desde `backend/` con `docker compose up -d` y luego arranca los tres servicios. Al iniciar con la base vacía, `ms-usuarios` crea un usuario de prueba por rol (`utp@mpaz.cl`, `docente@mpaz.cl`, `estudiante@mpaz.cl` y `apoderado@mpaz.cl`, todos con la contraseña `Mpaz2026`). Para usar H2 sin Docker, agrega `-Dspring-boot.run.profiles=h2` al comando de cada servicio.
+Espera a que los tres aparezcan como `healthy`. No necesitas `.env`: el compose y los servicios usan los mismos valores por defecto (usuario `mpaz`).
 
-Con `ms-contenidos` en marcha, carga objetivos y actividades de ejemplo (datos ficticios, 3 objetivos por asignatura, autorizados con 2 actividades cada uno; queda 1 en borrador por asignatura, salvo Ciencias Naturales, que tiene los 3 autorizados). El script no repite la carga si el catálogo ya tiene objetivos:
+### 3. Arrancar los microservicios
+
+Abre una terminal por servicio, desde la raíz del clon. La primera vez, `mvnw` descarga Maven y las dependencias:
+
+```bash
+cd backend/ms-resultados && ./mvnw spring-boot:run
+```
+
+```bash
+cd backend/ms-contenidos && ./mvnw spring-boot:run
+```
+
+```bash
+cd backend/ms-usuarios && ./mvnw spring-boot:run
+```
+
+Con la base vacía, `ms-usuarios` crea los [usuarios de prueba](#usuarios-de-prueba). Para comprobar que los tres responden:
+
+```bash
+curl -s localhost:9081/api/resultados && curl -s localhost:9082/api/objetivos && curl -s localhost:9083/api/usuarios
+```
+
+Sin Docker, cada servicio también arranca con H2 si agregas `-Dspring-boot.run.profiles=h2`.
+
+### 4. Cargar el catálogo de ejemplo
+
+Con `ms-contenidos` en marcha, carga los datos ficticios: 12 OA, 3 por asignatura (9 autorizados y 3 en borrador), y 18 actividades. El script no repite la carga si ya hay objetivos.
 
 ```bash
 bash docs/seed-objetivos.sh
 ```
 
-Luego prueba el flujo en el emulador: entra como **Jefatura UTP** para revisar o autorizar objetivos, como **Docente** para asignarlos al curso y como **Estudiante** para resolverlos.
+### 5. Ejecutar la app
 
-- Desde **Jefatura UTP**, la UTP administra el catálogo de `ms-contenidos`.
-- Desde **Docente → Objetivos de aprendizaje**, el docente ve los OA autorizados de su asignatura, los asigna y consulta el rendimiento que calcula `ms-resultados` (solo lectura).
-- El estudiante recibe las actividades de los objetivos autorizados y asignados, y sus resultados se envían a `ms-resultados`.
-- Los repositorios remotos exponen los errores HTTP y de conexión a sus ViewModels. En contenidos, el mensaje del servidor se muestra cuando está disponible para HTTP 400 o 404.
+- **Android Studio:** abre la carpeta `android-app/`, espera la sincronización de Gradle (Gradle JDK 17), inicia un emulador y presiona **Run**.
+- **Terminal:** con un emulador encendido:
 
-## API externa Dog CEO
+  ```bash
+  cd android-app
+  ./gradlew installDebug
+  ```
 
-En **Ciencias Naturales**, el botón **Material de aprendizaje** muestra una foto aleatoria con preguntas para observar y describir al animal. El recurso indica cuándo está cargando, permite solicitar otra foto y ofrece reintentar si ocurre un error; la evaluación no depende de él.
+  También puedes instalar el APK firmado:
 
-`DogCeoApi` consulta `GET https://dog.ceo/api/breeds/image/random` sin autenticación. `DogCeoRepository` usa la URL devuelta para descargar la foto desde `images.dog.ceo` y el ViewModel prepara la imagen para Compose. El recurso necesita acceso a Internet y funciona independientemente de los microservicios locales. [Documentación de Dog CEO](https://dog.ceo/dog-api/documentation/random)
+  ```bash
+  adb install release/mpaz-pro-release.apk
+  ```
 
-## Estructura general del proyecto
+  Si hace falta, crea `android-app/local.properties` con `sdk.dir=/ruta/al/Android/Sdk`. Android Studio lo genera solo.
 
-Las pantallas Compose observan estados publicados por los ViewModels. `AppRepository` accede a Room mediante sus DAO. Los repositorios remotos utilizan Retrofit con Gson para consultar cada servicio. Las preferencias de evaluación y perfil usan SharedPreferences, y la sesión del usuario usa DataStore.
+### 6. Recorrido sugerido
 
-```text
-MPAZ-PRO-2-App/
-├── android-app/              Proyecto Android (abrir esta carpeta en Android Studio)
-│   ├── keystore/             Almacén de claves mpaz-release.jks
-│   └── app/
-│       ├── src/main/
-│       │   ├── AndroidManifest.xml
-│       │   └── java/cl/duoc/mpazpro/
-│       │       ├── MainActivity.kt
-│       │       ├── domain/usuario/    Usuario y sus subclases por rol, Permiso, Rol, Vinculo y AuthException
-│       │       ├── data/
-│       │       │   ├── local/         Base de datos, preferencias y almacenamiento de reportes
-│       │       │   ├── remote/        RetrofitClient, interfaces de API y dto/
-│       │       │   └── repository/    AppRepository y repositorios de cada API
-│       │       ├── ui/
-│       │       │   ├── components/    Campos validados, campo de contraseña, acciones de sesión y lector de instrucciones
-│       │       │   ├── navigation/    Rutas y grafo de navegación
-│       │       │   ├── screens/       Pantallas auth/ (login, registro, recuperar y perfil), apoderado/, student/, teacher/ y utp/ (incluye la bandeja de vínculos)
-│       │       │   └── theme/         Colores, tipografía y tema
-│       │       └── viewmodel/         Estados y lógica de presentación
-│       ├── src/test/                 Pruebas unitarias JVM
-│       └── src/androidTest/          Pruebas instrumentadas
-├── backend/                  Microservicios Spring Boot y docker-compose.yml
-│   ├── ms-contenidos/        Objetivos y actividades (puerto 9082)
-│   ├── ms-resultados/        Resultados y aprobación (puerto 9081)
-│   └── ms-usuarios/          Usuarios, roles, login y vínculos de apoderados (puerto 9083)
-├── docs/                     Capturas, evidencias y script de datos de ejemplo
-└── release/                  APK firmado
+1. **UTP** (`utp@mpaz.cl`): revisa los objetivos de una asignatura.
+2. **Docente** (`docente@mpaz.cl`): en Ciencias Naturales, asigna los OA y guarda los parámetros de evaluación.
+3. **Estudiante** (`estudiante@mpaz.cl`): resuelve dos evaluaciones y ve los OA logrados.
+4. **Docente**: abre **Informes y observaciones**, escribe una observación y guarda o exporta el JSON.
+5. **Apoderado**:
+   1. Crea una cuenta con **Crea tu cuenta**. El login queda pendiente.
+   2. Como UTP, apruébala en **Solicitudes de apoderados**.
+   3. Entra como apoderado y abre el progreso del estudiante.
+
+### Detener y limpiar
+
+```bash
+cd backend
+docker compose down
 ```
 
-## Instrucciones de Instalación y Ejecución
+Detén los servicios con `Ctrl+C` en cada terminal. `docker compose down -v` borra además los volúmenes, es decir, todos los datos de las tres bases, y no se puede deshacer.
 
-### Requisitos Previos
+## Usuarios de prueba
 
-- Android Studio compatible con Android Gradle Plugin 8.13.1.
-- Java Development Kit (JDK) 17.
-- Android SDK Platform 35 instalado. Instala también Android SDK Build-Tools si vas a usar `apksigner`.
-- Dispositivo físico o emulador con Android 8.0 (API 26) o superior.
-- Conexión a Internet para descargar las dependencias durante la sincronización inicial de Gradle.
+`ms-usuarios` los crea al arrancar con la base vacía. Todos usan la contraseña `Mpaz2026`.
 
-### Pasos para Clonar y Ejecutar
+| Correo | Rol | Nombre |
+|---|---|---|
+| `utp@mpaz.cl` | Jefatura UTP | Patricia Soto |
+| `docente@mpaz.cl` | Docente | Carolina Muñoz |
+| `estudiante@mpaz.cl` | Estudiante (id 1, el estudiante de ejemplo de la app) | Martina Rojas |
+| `apoderado@mpaz.cl` | Apoderado, ya vinculado con Martina Rojas | Jorge Rojas |
 
-1. Clonar el repositorio:
+## Pruebas y cobertura
 
-   ```bash
-   git clone --branch main https://github.com/miguelpastenm-web/MPAZ-PRO-2-App.git
-   cd MPAZ-PRO-2-App
-   ```
-
-2. Abrir Android Studio y seleccionar **Open**.
-
-3. Seleccionar la carpeta `android-app/` dentro del repositorio clonado.
-
-4. Esperar la sincronización de Gradle.
-
-5. Verificar que **Gradle JDK** esté configurado para utilizar JDK 17.
-
-6. Crear o iniciar un dispositivo virtual mediante **Device Manager**, o conectar un dispositivo físico Android.
-
-7. Para probar las pantallas remotas, inicia los servicios correspondientes en el anfitrión. Luego selecciona la configuración de ejecución `app`.
-
-8. Presionar **Run** o utilizar `Shift + F10`.
-
-9. Conceder los permisos necesarios cuando se utilicen recursos del dispositivo, como la cámara.
-
-## Pruebas unitarias y compilación
-
-Desde la carpeta `android-app/`, ejecuta los siguientes comandos con el Gradle Wrapper. En Windows, usa `gradlew.bat` en lugar de `./gradlew`.
+**App Android:** 334 pruebas unitarias, todas aprobadas. Usan JUnit 4 y 5, Kotest, MockK y kotlinx-coroutines-test, con los servidores simulados.
 
 ```bash
 cd android-app
 ./gradlew testDebugUnitTest
+./gradlew createDebugUnitTestCoverageReport
 ./gradlew assembleDebug
 ```
 
-- **Pruebas unitarias.** Los resultados XML quedan en `android-app/app/build/test-results/testDebugUnitTest/` y el informe HTML en `android-app/app/build/reports/tests/testDebugUnitTest/index.html`. La suite incluye pruebas de ambos microservicios y Dog CEO con respuestas simuladas.
-- **APK de depuración.** El archivo queda en `android-app/app/build/outputs/apk/debug/app-debug.apk`.
-- **Pruebas instrumentadas.** Ejecuta `./gradlew connectedDebugAndroidTest` con un emulador iniciado o un teléfono conectado.
-- **Cobertura JaCoCo.** Ejecuta `./gradlew createDebugUnitTestCoverageReport`. El informe HTML queda en `android-app/app/build/reports/coverage/test/debug/index.html`.
+| Paquete | Pruebas | Cobertura de líneas | Cobertura de instrucciones |
+|---|---:|---:|---:|
+| `data.repository` | 72 | 92,6 % | 90,9 % |
+| `domain.usuario` | 13 | 100 % | 98,8 % |
+| `viewmodel.auth` | 48 | 99,4 % | 94,8 % |
+| `viewmodel.apoderado` | 19 | 100 % | 87,7 % |
+| `viewmodel.utp` | 29 | 98,7 % | 93,5 % |
+| `viewmodel.teacher` | 71 | 98,2 % | 93,0 % |
+| `viewmodel.student` | 73 | 92,9 % | 84,0 % |
 
-## Capturas y evidencias de ejecución
+Los paquetes de lógica (`viewmodel`, `data.repository` y `domain.usuario`) superan el 80 %. El total del informe es menor porque incluye las pantallas Compose, que no se cubren con pruebas unitarias JVM. Las rutas de los informes son:
 
-Las evidencias están en `docs/capturas/`:
+- Pruebas: `android-app/app/build/reports/tests/testDebugUnitTest/index.html`
+- Cobertura: `android-app/app/build/reports/coverage/test/debug/index.html`
 
-- [Resumen de las 214 pruebas unitarias](docs/capturas/test-resultados-214.jpg), todas aprobadas.
-- Cobertura JaCoCo de la suite actual: [total](docs/capturas/jacoco-total.jpg), [`data.repository`](docs/capturas/jacoco-data-repository.jpg), [`viewmodel.student`](docs/capturas/jacoco-viewmodel-student.jpg) y [`viewmodel.teacher`](docs/capturas/jacoco-viewmodel-teacher.jpg).
-- Capturas de la app en el emulador, con los servicios locales sobre MySQL en Docker y la base recién creada (dos evaluaciones completas del estudiante):
-  [inicio](docs/capturas/app-01-inicio.png),
-  [UTP](docs/capturas/app-02-utp-objetivos.png),
-  [objetivos del docente](docs/capturas/app-03-docente-objetivos.png),
-  [parámetros del docente](docs/capturas/app-04-docente-parametros.png),
-  [inicio del estudiante](docs/capturas/app-05-estudiante-inicio.png),
-  [material de aprendizaje](docs/capturas/app-06-estudiante-material.png),
-  [actividad](docs/capturas/app-07-estudiante-actividad.png),
-  [evaluación guardada](docs/capturas/app-08-estudiante-evaluacion-guardada.png),
-  [objetivos logrados del estudiante](docs/capturas/app-10-estudiante-logrado.png),
-  [informe del docente](docs/capturas/app-09-docente-informe.png) y
-  [observación del docente](docs/capturas/app-11-docente-informe-observacion.png).
-  Estas capturas son anteriores al login: la primera muestra la antigua pantalla de elección de perfil.
-- Flujo de vínculos en el emulador, con los tres servicios sobre MySQL en Docker:
-  [registro del apoderado pendiente](docs/capturas/app-12-apoderado-registro-pendiente.png),
-  [login con la cuenta pendiente](docs/capturas/app-13-apoderado-login-pendiente.png),
-  [panel UTP con la opción de solicitudes](docs/capturas/app-14-utp-inicio-solicitudes.png),
-  [bandeja de la UTP](docs/capturas/app-15-utp-bandeja-pendiente.png),
-  [confirmación del rechazo](docs/capturas/app-16-utp-confirmar-rechazo.png),
-  [vínculo aprobado](docs/capturas/app-17-utp-vinculo-aprobado.png),
-  [inicio del apoderado](docs/capturas/app-18-apoderado-inicio.png),
-  [progreso del estudiante](docs/capturas/app-19-apoderado-progreso.png) y
-  [solicitud de vínculo con un correo inexistente](docs/capturas/app-20-apoderado-solicitar-vinculo.png).
-- Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
+**Backend:** 69 pruebas JUnit 5 y Mockito, todas aprobadas: 12 en `ms-resultados`, 11 en `ms-contenidos` y 46 en `ms-usuarios`.
 
-Las capturas de pruebas y de JaCoCo corresponden a la suite de 214 pruebas. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. Con el login y los perfiles de usuario la suite suma 295 pruebas unitarias, todas aprobadas: se añadieron las de las subclases de `Usuario` y sus permisos, `UsuariosRemoteRepository` y los ViewModels de login, registro, recuperación y perfil. Con el inicio del apoderado y la bandeja de la UTP la suite llega a 334 pruebas, todas aprobadas: se añadieron las de `VinculosRemoteRepository`, `ApoderadoInicioViewModel`, `ProgresoEstudianteViewModel` y `BandejaVinculosViewModel`. La cobertura de líneas e instrucciones es superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `apoderado`, `auth`, `student`, `teacher` y `utp`), `data.repository` y `domain.usuario`, medida con `createDebugUnitTestCoverageReport`.
+```bash
+(cd backend/ms-resultados && ./mvnw test)
+(cd backend/ms-contenidos && ./mvnw test)
+(cd backend/ms-usuarios && ./mvnw test)
+```
 
-## APK firmado
+Evidencias en `docs/capturas/`:
 
-El repositorio incluye el [APK release firmado](release/mpaz-pro-release.apk) y el almacén de claves `android-app/keystore/mpaz-release.jks` (alias `mpaz`). La configuración `signingConfigs` de `android-app/app/build.gradle.kts` los usa en la variante `release`. Se versionan por requisito de la entrega académica; en un proyecto real, el almacén y sus credenciales se mantienen fuera del repositorio.
+- [Resumen de las 334 pruebas](docs/capturas/test-resultados-334.jpg)
+- Cobertura JaCoCo:
+  - [total](docs/capturas/jacoco-total.jpg)
+  - [`data.repository`](docs/capturas/jacoco-data-repository.jpg)
+  - [`domain.usuario`](docs/capturas/jacoco-domain-usuario.jpg)
+  - [`viewmodel.auth`](docs/capturas/jacoco-viewmodel-auth.jpg)
+  - [`viewmodel.apoderado`](docs/capturas/jacoco-viewmodel-apoderado.jpg)
+  - [`viewmodel.utp`](docs/capturas/jacoco-viewmodel-utp.jpg)
+  - [`viewmodel.teacher`](docs/capturas/jacoco-viewmodel-teacher.jpg)
+  - [`viewmodel.student`](docs/capturas/jacoco-viewmodel-student.jpg)
 
-Para generar un APK con los cambios actuales:
+## APK firmado y almacén de claves
+
+- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.0.
+- **Almacén de claves:** `android-app/keystore/mpaz-release.jks`, alias `mpaz`. `signingConfigs` en `android-app/app/build.gradle.kts` lo usa en la variante `release`.
+- **Certificado:** `CN=Miguel Pasten, OU=Informatica, O=Duoc UC, L=Santiago, ST=RM, C=CL`, SHA-256 `f04a4d29898edc6623cd364eeb68a025fa1730839aa6699c783545fbc2e24dfa`, firma con APK Signature Scheme v2.
+- Verificación: [apksigner](docs/capturas/apk-firmado-apksigner.txt) y [keytool](docs/capturas/keystore-jks-keytool.txt).
+
+El almacén y sus claves se versionan porque la entrega académica lo exige. En un proyecto real se mantienen fuera del repositorio.
+
+Para generar el APK otra vez y comprobar su firma (`apksigner` está en Android SDK Build-Tools):
 
 ```bash
 cd android-app
 ./gradlew assembleRelease
 cp app/build/outputs/apk/release/app-release.apk ../release/mpaz-pro-release.apk
-```
-
-Para comprobar la firma del APK y el almacén, usa `apksigner` de Android SDK Build-Tools y `keytool`:
-
-```bash
-apksigner verify --verbose release/mpaz-pro-release.apk
+cd ..
+apksigner verify --verbose --print-certs release/mpaz-pro-release.apk
 keytool -list -v -keystore android-app/keystore/mpaz-release.jks
 ```
 
-## Pruebas Funcionales Realizadas
+## Capturas
 
-Durante el desarrollo se efectuaron pruebas en un emulador Android, incluyendo:
+Las capturas son del emulador Pixel 8, con los tres servicios sobre MySQL en Docker.
 
-- Compilación del proyecto después de integrar las ramas de trabajo.
-- Carga de actividades desde `ms-contenidos` según los objetivos asignados.
-- Presentación de preguntas y alternativas.
-- Retroalimentación para respuestas correctas e incorrectas.
-- Registro de resultados de evaluación en SQLite.
-- Validación de campos obligatorios del formulario docente.
-- Rechazo de intentos fuera del rango permitido.
-- Validación de fechas inexistentes y anteriores a la fecha actual.
-- Funcionamiento del Checkbox de confirmación.
-- Bloqueo por máximo de intentos y visualización de "Intento N de M".
-- Material de aprendizaje en Ciencias Naturales y botón deshabilitado en las demás asignaturas.
-- Guardado de preferencias mediante SharedPreferences.
-- Generación del informe pedagógico general en JSON a partir de `ms-resultados` y `ms-contenidos`.
-- Almacenamiento privado de reportes.
-- Exportación de documentos mediante SAF.
-- Captura y almacenamiento de fotografías de perfil.
+**Flujo pedagógico (UTP → docente → estudiante):**
 
-Estas pruebas permitieron comprobar el funcionamiento de las características principales implementadas en el MVP.
+- [app-01 · login](docs/capturas/app-01-inicio.png)
+- [app-02 · objetivos de la UTP](docs/capturas/app-02-utp-objetivos.png)
+- [app-03 · el docente asigna los OA](docs/capturas/app-03-docente-objetivos.png)
+- [app-04 · parámetros de evaluación](docs/capturas/app-04-docente-parametros.png)
+- [app-05 · inicio del estudiante](docs/capturas/app-05-estudiante-inicio.png)
+- [app-06 · material de aprendizaje (Dog CEO)](docs/capturas/app-06-estudiante-material.png)
+- [app-07 · desafío con retroalimentación](docs/capturas/app-07-estudiante-actividad.png)
+- [app-08 · evaluación guardada](docs/capturas/app-08-estudiante-evaluacion-guardada.png)
+- [app-09 · informe del docente](docs/capturas/app-09-docente-informe.png)
+- [app-10 · OA logrados del estudiante](docs/capturas/app-10-estudiante-logrado.png)
+- [app-11 · observación del docente](docs/capturas/app-11-docente-informe-observacion.png)
+- [app-21 · Mi perfil](docs/capturas/app-21-perfil.png)
 
----
+**Flujo de vínculos (apoderado ↔ UTP):**
 
-## Limitaciones de la Versión Actual
+- [app-12 · registro pendiente](docs/capturas/app-12-apoderado-registro-pendiente.png)
+- [app-13 · login pendiente](docs/capturas/app-13-apoderado-login-pendiente.png)
+- [app-14 · Panel UTP con solicitudes](docs/capturas/app-14-utp-inicio-solicitudes.png)
+- [app-15 · bandeja de la UTP](docs/capturas/app-15-utp-bandeja-pendiente.png)
+- [app-16 · confirmación del rechazo](docs/capturas/app-16-utp-confirmar-rechazo.png)
+- [app-17 · vínculo aprobado](docs/capturas/app-17-utp-vinculo-aprobado.png)
+- [app-18 · inicio del apoderado](docs/capturas/app-18-apoderado-inicio.png)
+- [app-19 · progreso del estudiante](docs/capturas/app-19-apoderado-progreso.png)
+- [app-20 · solicitud con un correo inexistente](docs/capturas/app-20-apoderado-solicitar-vinculo.png)
 
-Por tratarse de un proyecto académico desarrollado como MVP, existen aspectos que pueden ampliarse en futuras versiones:
+## Estructura del repositorio
 
-- La identificación de estudiantes utiliza registros simulados.
-- Sin parámetros del docente, el estudiante no puede evaluarse en esa asignatura. Los intentos se cuentan sobre el estudiante simulado.
+```text
+acad-MPAZ-PRO-2-App/
+├── android-app/                 Proyecto Android (abrir esta carpeta en Android Studio)
+│   ├── keystore/                Almacén de claves mpaz-release.jks
+│   ├── gradle/libs.versions.toml Versiones de las dependencias
+│   └── app/src/
+│       ├── main/java/cl/duoc/mpazpro/
+│       │   ├── domain/usuario/  Usuario y subclases por rol, Permiso, Rol, Vinculo, AuthException
+│       │   ├── data/
+│       │   │   ├── local/       Room (database, dao, entities), SharedPreferences, DataStore y reportes
+│       │   │   ├── remote/      RetrofitClient, APIs (resultados, contenidos, usuarios, Dog CEO) y dto/
+│       │   │   └── repository/  Repositorios local y remotos
+│       │   ├── ui/              components/, navigation/, theme/ y screens/ (auth, apoderado, utp, teacher, student)
+│       │   └── viewmodel/       auth/, apoderado/, utp/, teacher/ y student/
+│       ├── test/                Pruebas unitarias JVM
+│       └── androidTest/         Pruebas instrumentadas
+├── backend/                     ms-resultados, ms-contenidos, ms-usuarios y docker-compose.yml
+├── docs/                        Capturas, evidencias y seed-objetivos.sh
+└── release/                     APK release firmado
+```
+
+**Tecnologías.** La app usa Kotlin 2.2, Jetpack Compose y Material 3, Navigation Compose, ViewModel y StateFlow, y corrutinas. Para datos usa Room con KSP, DataStore, SharedPreferences, y Retrofit 2.11 con Gson. Se compila con API 35 (mínimo 26), JDK 17, Gradle 8.13 y AGP 8.13.1. El backend usa Spring Boot 3.3.5, Spring Data JPA, Bean Validation, MySQL 8.4 y H2, y BCrypt.
+
+## Limitaciones y mejoras
+
+Limitaciones del MVP:
+
+- La app evalúa a un único estudiante de ejemplo (id 1). La asignación de OA y los parámetros se guardan en el dispositivo del docente.
+- No hay token de sesión (JWT): el login devuelve el usuario y la app aplica los permisos por rol.
+- El código de recuperación se muestra en la app porque no hay servidor de correo.
 - El material de aprendizaje solo existe para Ciencias Naturales.
-- El catálogo remoto depende de la autorización del objetivo y de las actividades asociadas a él.
-- La lectura en voz alta de las instrucciones depende del motor Text-to-Speech y del idioma español instalados en el dispositivo; si no están disponibles, no se reproduce.
-- Los reportes representan los resultados efectivamente almacenados, pero no disponen de información real de matrícula del establecimiento.
-- El sistema puede ampliarse con gestión integral de usuarios, cursos y evaluaciones.
+- La lectura en voz alta depende de que el motor TTS en español esté instalado.
 
----
+Mejoras posibles:
 
-## Posibles Mejoras Futuras
+- Cursos y matrícula reales con varios estudiantes.
+- Autenticación con token.
+- Avisar al apoderado cuando la UTP resuelve su solicitud.
+- Más actividades y material.
+- Reportes en PDF.
 
-- Avisar al apoderado por correo o notificación cuando la UTP resuelve su solicitud.
-- Registrar estudiantes y cursos reales.
-- Incorporar el control de la fecha límite a la rendición de evaluaciones.
-- Ampliar la cantidad de actividades y objetivos de aprendizaje.
-- Generar reportes adicionales en PDF.
-- Incorporar nuevas visualizaciones del progreso académico.
+## Autoría
 
----
+- **Autor:** Miguel Pasten Medina.
+- **Aportes anteriores:** Fabián Aguilar participó en etapas previas del proyecto:
+  - Integración de `ms-contenidos` en los flujos docente y estudiante.
+  - Recurso educativo con Dog CEO.
+  - Pruebas de contenidos y Dog CEO.
+  - Documentación inicial del backend.
 
-## Conclusión
-
-**MPAZ PRO 2.0** integra herramientas de desarrollo móvil Android para ofrecer una experiencia didáctica interactiva y un registro de resultados académicos que combina almacenamiento local y microservicios.
-
-El proyecto permite demostrar el uso de **Kotlin, Jetpack Compose, arquitectura MVVM, Room Database, StateFlow, validaciones desacopladas, recursos nativos y trabajo colaborativo mediante GitHub y Trello**.
-
-La incorporación de perfiles diferenciados, evaluaciones con intentos controlados y un informe JSON basado en resultados reales constituye una base funcional para continuar desarrollando herramientas digitales de apoyo educativo.
+  Sus commits se conservan en el historial (`git shortlog -sne`).
+- **Planificación:** [Tablero Trello MPAZ PRO DSY1105](https://trello.com/b/M2z1OkvY/mpaz-pro-dsy1105).
