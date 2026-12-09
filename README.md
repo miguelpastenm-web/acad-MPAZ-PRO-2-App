@@ -242,7 +242,13 @@ bash docs/seed-objetivos.sh
 ### 5. Ejecutar la app
 
 - **Android Studio:** abre la carpeta `android-app/`, espera la sincronización de Gradle (Gradle JDK 17), inicia un emulador y presiona **Run**.
-- **Terminal:** con un emulador encendido:
+- **Terminal:** primero indica dónde está el Android SDK, si no tienes definida la variable `ANDROID_HOME`. Android Studio crea este archivo solo; desde la terminal hay que crearlo:
+
+  ```bash
+  echo "sdk.dir=$HOME/Android/Sdk" > android-app/local.properties
+  ```
+
+  Luego, con un emulador encendido:
 
   ```bash
   cd android-app
@@ -255,7 +261,11 @@ bash docs/seed-objetivos.sh
   adb install release/mpaz-pro-release.apk
   ```
 
-  Si hace falta, crea `android-app/local.properties` con `sdk.dir=/ruta/al/Android/Sdk`. Android Studio lo genera solo.
+  El APK de depuración y el firmado tienen firmas distintas. Para cambiar de uno a otro, desinstala primero la app:
+
+  ```bash
+  adb uninstall cl.duoc.mpazpro
+  ```
 
 ### 6. Recorrido sugerido
 
