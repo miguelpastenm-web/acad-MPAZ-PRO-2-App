@@ -59,10 +59,10 @@ La app abre con un **login** contra `ms-usuarios` (`http://10.0.2.2:9083/`). El 
 
 | Rol | Pantalla de inicio | Permisos |
 |---|---|---|
-| Jefatura UTP | Panel UTP | Gestionar contenidos, gestionar usuarios, validar vínculos y editar perfil. |
+| Jefatura UTP | Panel UTP (con la bandeja de solicitudes de apoderados) | Gestionar contenidos, gestionar usuarios, validar vínculos y editar perfil. |
 | Docente | Panel Docente | Asignar OA, ver informes y editar perfil. |
 | Estudiante | Mis asignaturas | Resolver evaluaciones, ver su propio progreso y editar perfil. |
-| Apoderado | Mi perfil (el seguimiento de sus estudiantes llega en la próxima versión) | Ver el progreso de sus estudiantes vinculados y editar perfil. |
+| Apoderado | Mis estudiantes | Ver el progreso de sus estudiantes vinculados y editar perfil. |
 
 Usuarios de prueba (los crea `ms-usuarios` con la base vacía), todos con la contraseña `Mpaz2026`:
 
@@ -80,7 +80,29 @@ Pantallas de cuenta:
 - **Recuperar contraseña.** Paso 1: el correo. Paso 2: el código de 6 dígitos y la nueva contraseña. Como el MVP no tiene servidor de correo, la app muestra el código que devuelve `ms-usuarios` como un correo simulado; vence en 10 minutos y sirve una sola vez.
 - **Mi perfil.** Disponible para los cuatro roles: edita nombre, apellido y correo, y cambia la contraseña con la actual. El estudiante tiene además el acceso a la foto de su credencial (cámara).
 
-Diseño orientado a objetos en `domain/usuario/`: `Usuario` es una clase abstracta y cada rol es una subclase (`UsuarioUtp`, `UsuarioDocente`, `UsuarioEstudiante`, `UsuarioApoderado`) que sobrescribe `permisos()` y `rutaInicio()`. La navegación llama a `usuario.rutaInicio()` sin preguntar por el rol, y las pantallas consultan `usuario.tienePermiso(...)`. Los errores llegan como la excepción sellada `AuthException` (`CredencialesInvalidas`, `CuentaPendiente`, `CorreoYaRegistrado`, `CodigoInvalido`, `SinConexion`), cada una con el texto que se muestra en pantalla. `UsuariosRepository` es una interfaz; su implementación con Retrofit es `UsuariosRemoteRepository`.
+### Apoderado y bandeja de la UTP
+
+El flujo de vínculos es **Registro del apoderado → Aprobación de la UTP → Seguimiento del apoderado**:
+
+1. El apoderado crea su cuenta e indica el correo del estudiante. La cuenta queda inactiva y la solicitud, `PENDIENTE`.
+2. La UTP entra a **Panel UTP → Solicitudes de apoderados**. La bandeja muestra cada solicitud pendiente, de la más antigua a la más nueva, con el apoderado, el estudiante, su correo y la fecha. **Aprobar** activa la cuenta del apoderado. **Rechazar** pide confirmación. Después de cada acción la lista se refresca. La opción solo aparece con el permiso `VALIDAR_VINCULOS`.
+3. El apoderado inicia sesión y llega a **Mis estudiantes**:
+   - **Estudiantes vinculados:** solo los que tienen vínculo `APROBADO` (`GET /api/usuarios/{id}/estudiantes`).
+   - **Mis solicitudes:** las que siguen pendientes o fueron rechazadas, con su estado.
+   - **Solicitar vínculo con otro estudiante:** pide el correo del estudiante y crea una solicitud nueva para la UTP.
+4. Al tocar un estudiante se abre su **progreso en solo lectura**, agrupado por asignatura y objetivo. Los nombres de los objetivos vienen de `ms-contenidos` y el estado de `ms-resultados`. Se usa la misma regla que ve el docente: **Logrado** (2 resultados o más y promedio de 60 o más), **Refuerzo** o **En proceso**. Se muestran los objetivos autorizados y los que ya tienen resultados del estudiante.
+
+Estas pantallas exigen el permiso `VER_PROGRESO_VINCULADOS`, y el detalle además comprueba que el estudiante esté vinculado al apoderado. Si un servicio no responde, la app lo indica:
+
+- Sin `ms-usuarios`, no se puede verificar el vínculo.
+- Sin `ms-contenidos`, no se pueden mostrar los objetivos.
+- Sin `ms-resultados`, se muestran los objetivos con el aviso de que falta el rendimiento.
+
+`VinculosRepository` es una interfaz; su implementación es `VinculosRemoteRepository`. Los ViewModels son `ApoderadoInicioViewModel`, `ProgresoEstudianteViewModel` y `BandejaVinculosViewModel`.
+
+#### Diseño orientado a objetos
+
+En `domain/usuario/`: `Usuario` es una clase abstracta y cada rol es una subclase (`UsuarioUtp`, `UsuarioDocente`, `UsuarioEstudiante`, `UsuarioApoderado`) que sobrescribe `permisos()` y `rutaInicio()`. La navegación llama a `usuario.rutaInicio()` sin preguntar por el rol, y las pantallas consultan `usuario.tienePermiso(...)`. Los errores llegan como la excepción sellada `AuthException` (`CredencialesInvalidas`, `CuentaPendiente`, `CorreoYaRegistrado`, `CodigoInvalido`, `SinConexion`), cada una con el texto que se muestra en pantalla. `UsuariosRepository` es una interfaz; su implementación con Retrofit es `UsuariosRemoteRepository`.
 
 ### Perfiles y flujo
 
@@ -375,7 +397,7 @@ MPAZ-PRO-2-App/
 │       │   ├── AndroidManifest.xml
 │       │   └── java/cl/duoc/mpazpro/
 │       │       ├── MainActivity.kt
-│       │       ├── domain/usuario/    Usuario y sus subclases por rol, Permiso, Rol y AuthException
+│       │       ├── domain/usuario/    Usuario y sus subclases por rol, Permiso, Rol, Vinculo y AuthException
 │       │       ├── data/
 │       │       │   ├── local/         Base de datos, preferencias y almacenamiento de reportes
 │       │       │   ├── remote/        RetrofitClient, interfaces de API y dto/
@@ -383,7 +405,7 @@ MPAZ-PRO-2-App/
 │       │       ├── ui/
 │       │       │   ├── components/    Campos validados, campo de contraseña, acciones de sesión y lector de instrucciones
 │       │       │   ├── navigation/    Rutas y grafo de navegación
-│       │       │   ├── screens/       Pantallas auth/ (login, registro, recuperar y perfil), student/, teacher/ y utp/
+│       │       │   ├── screens/       Pantallas auth/ (login, registro, recuperar y perfil), apoderado/, student/, teacher/ y utp/ (incluye la bandeja de vínculos)
 │       │       │   └── theme/         Colores, tipografía y tema
 │       │       └── viewmodel/         Estados y lógica de presentación
 │       ├── src/test/                 Pruebas unitarias JVM
@@ -464,9 +486,20 @@ Las evidencias están en `docs/capturas/`:
   [objetivos logrados del estudiante](docs/capturas/app-10-estudiante-logrado.png),
   [informe del docente](docs/capturas/app-09-docente-informe.png) y
   [observación del docente](docs/capturas/app-11-docente-informe-observacion.png).
+  Estas capturas son anteriores al login: la primera muestra la antigua pantalla de elección de perfil.
+- Flujo de vínculos en el emulador, con los tres servicios sobre MySQL en Docker:
+  [registro del apoderado pendiente](docs/capturas/app-12-apoderado-registro-pendiente.png),
+  [login con la cuenta pendiente](docs/capturas/app-13-apoderado-login-pendiente.png),
+  [panel UTP con la opción de solicitudes](docs/capturas/app-14-utp-inicio-solicitudes.png),
+  [bandeja de la UTP](docs/capturas/app-15-utp-bandeja-pendiente.png),
+  [confirmación del rechazo](docs/capturas/app-16-utp-confirmar-rechazo.png),
+  [vínculo aprobado](docs/capturas/app-17-utp-vinculo-aprobado.png),
+  [inicio del apoderado](docs/capturas/app-18-apoderado-inicio.png),
+  [progreso del estudiante](docs/capturas/app-19-apoderado-progreso.png) y
+  [solicitud de vínculo con un correo inexistente](docs/capturas/app-20-apoderado-solicitar-vinculo.png).
 - Verificación de la firma del APK ([apksigner](docs/capturas/apk-firmado-apksigner.txt)) y datos del almacén de claves ([keytool](docs/capturas/keystore-jks-keytool.txt)).
 
-Las capturas de pruebas, de JaCoCo y de la app corresponden a la versión actual. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. Con el login y los perfiles de usuario la suite suma 295 pruebas unitarias, todas aprobadas: se añadieron las de las subclases de `Usuario` y sus permisos, `UsuariosRemoteRepository` y los ViewModels de login, registro, recuperación y perfil. La cobertura de líneas e instrucciones es superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `auth`, `student`, `teacher` y `utp`), `data.repository` y `domain.usuario`, medida con `createDebugUnitTestCoverageReport`.
+Las capturas de pruebas y de JaCoCo corresponden a la suite de 214 pruebas. En la revisión `c635612` se ejecutaron 81 pruebas unitarias, todas aprobadas, incluidas las de contenidos y Dog CEO. Tras la separación por perfiles la suite suma 103 pruebas unitarias: se añadieron las del ViewModel docente (filtro por asignatura y autorización, estados, asignación y rendimiento), las del ViewModel del estudiante (sin promedio ni puntaje), la asignación en SharedPreferences, la consulta de aprobación y el envío de resultados. Con el login y los perfiles de usuario la suite suma 295 pruebas unitarias, todas aprobadas: se añadieron las de las subclases de `Usuario` y sus permisos, `UsuariosRemoteRepository` y los ViewModels de login, registro, recuperación y perfil. Con el inicio del apoderado y la bandeja de la UTP la suite llega a 334 pruebas, todas aprobadas: se añadieron las de `VinculosRemoteRepository`, `ApoderadoInicioViewModel`, `ProgresoEstudianteViewModel` y `BandejaVinculosViewModel`. La cobertura de líneas e instrucciones es superior al 80 % en los paquetes `viewmodel` (y sus subpaquetes `apoderado`, `auth`, `student`, `teacher` y `utp`), `data.repository` y `domain.usuario`, medida con `createDebugUnitTestCoverageReport`.
 
 ## APK firmado
 
@@ -528,7 +561,7 @@ Por tratarse de un proyecto académico desarrollado como MVP, existen aspectos q
 
 ## Posibles Mejoras Futuras
 
-- Pantalla de inicio del apoderado con el progreso de sus estudiantes y bandeja de vínculos de la UTP.
+- Avisar al apoderado por correo o notificación cuando la UTP resuelve su solicitud.
 - Registrar estudiantes y cursos reales.
 - Incorporar el control de la fecha límite a la rendición de evaluaciones.
 - Ampliar la cantidad de actividades y objetivos de aprendizaje.
