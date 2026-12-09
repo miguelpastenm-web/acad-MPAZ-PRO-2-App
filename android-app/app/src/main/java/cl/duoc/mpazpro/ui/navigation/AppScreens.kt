@@ -4,7 +4,11 @@ package cl.duoc.mpazpro.ui.navigation
  * Rutas selladas para navegacion tipada y desacoplada
  */
 sealed class AppScreens(val route: String) {
-    data object InicioRol : AppScreens("inicio_rol")
+    data object Login : AppScreens("login")
+    data object Registro : AppScreens("registro")
+    data object RecuperarPassword : AppScreens("recuperar_password")
+    data object Perfil : AppScreens("perfil")
+    data object InicioApoderado : AppScreens("inicio_apoderado")
     data object InicioUtp : AppScreens("inicio_utp")
     data object InicioDocente : AppScreens("inicio_docente")
     data object FormularioDocente : AppScreens("formulario_docente/{asignaturaId}") {

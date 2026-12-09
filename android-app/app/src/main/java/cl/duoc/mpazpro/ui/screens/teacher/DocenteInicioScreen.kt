@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -31,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import cl.duoc.mpazpro.data.model.Asignaturas
+import cl.duoc.mpazpro.ui.components.AccionesSesion
 import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 
 /**
@@ -40,7 +40,8 @@ import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocenteInicioScreen(
-    onBack: () -> Unit,
+    onPerfil: () -> Unit,
+    onCerrarSesion: () -> Unit,
     onParametros: (asignaturaId: Int) -> Unit,
     onObjetivos: (asignaturaId: Int) -> Unit,
     onInformes: () -> Unit
@@ -51,15 +52,12 @@ fun DocenteInicioScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Panel Docente") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver al inicio")
-                    }
-                },
+                actions = { AccionesSesion(onPerfil = onPerfil, onCerrarSesion = onCerrarSesion) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = AzulInstitucional,
                     titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White
                 )
             )
         }

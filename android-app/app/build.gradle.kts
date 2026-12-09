@@ -82,6 +82,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // Sesión del usuario guardada en el dispositivo
+    implementation(libs.androidx.datastore.preferences)
+
     // Red: Retrofit para consumir los microservicios y la API externa
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
