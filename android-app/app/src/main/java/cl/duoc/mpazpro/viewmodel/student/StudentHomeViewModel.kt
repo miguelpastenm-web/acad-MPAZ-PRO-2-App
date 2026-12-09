@@ -10,6 +10,8 @@ import cl.duoc.mpazpro.data.model.Asignaturas
 import cl.duoc.mpazpro.data.repository.AppRepository
 import cl.duoc.mpazpro.data.local.preferences.ConfiguracionEvaluacion
 import cl.duoc.mpazpro.data.local.preferences.PerfilEstudianteManager
+import cl.duoc.mpazpro.data.local.preferences.SesionManager
+import cl.duoc.mpazpro.data.local.preferences.SesionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,11 +42,24 @@ data class StudentHomeUiState(
     val avatarBitmap: Bitmap? = null,
     val configuraciones: Map<String, EvaluacionConfigUi?> = emptyMap(),
     // Intentos ya registrados por asignatura (clave: id de la asignatura).
-    val intentosUsados: Map<Int, Int> = emptyMap()
+    val intentosUsados: Map<Int, Int> = emptyMap(),
+    /** Nombre de la cuenta con sesión abierta; null si no hay sesión o no tiene nombre. */
+    val nombreSesion: String? = null
 ) {
-    /** Saludo neutro hasta que el estudiante personalice su perfil. */
+    /**
+     * Saluda con el nombre de la cuenta de la sesión. Sin sesión usa el perfil local y,
+     * si tampoco existe, un saludo neutro.
+     */
     val saludo: String
-        get() = if (tienePerfil) "¡Hola, $nombreCompleto!" else "¡Hola, estudiante!"
+        get() = when {
+            nombreSesion != null -> "¡Hola, $nombreSesion!"
+            tienePerfil -> "¡Hola, $nombreCompleto!"
+            else -> "¡Hola, estudiante!"
+        }
+
+    /** El aviso para personalizar el perfil solo aparece si no se conoce el nombre del estudiante. */
+    val mostrarPersonalizarPerfil: Boolean
+        get() = nombreSesion == null && !tienePerfil
 }
 
 /**
@@ -55,12 +70,14 @@ data class StudentHomeUiState(
  */
 class StudentHomeViewModel(
     application: Application,
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    private val sesionStore: SesionStore? = null
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
         application,
-        AppRepository(AppDatabase.getDatabase(application.applicationContext))
+        AppRepository(AppDatabase.getDatabase(application.applicationContext)),
+        SesionManager(application.applicationContext)
     )
 
     private val context = application.applicationContext
@@ -70,6 +87,18 @@ class StudentHomeViewModel(
 
     init {
         recargar()
+        observarSesion()
+    }
+
+    /** Toma el nombre de la cuenta con sesión abierta (DataStore) para el saludo. */
+    private fun observarSesion() {
+        val sesion = sesionStore ?: return
+        viewModelScope.launch {
+            sesion.usuario.collect { usuario ->
+                val nombre = usuario?.nombre?.trim()?.takeIf { it.isNotEmpty() }
+                _uiState.update { it.copy(nombreSesion = nombre) }
+            }
+        }
     }
 
     /** Vuelve a leer el perfil y los parámetros, por ejemplo al regresar de la pantalla de perfil. */
@@ -125,6 +154,7 @@ class StudentHomeViewModel(
 
         _uiState.value = StudentHomeUiState(
             intentosUsados = _uiState.value.intentosUsados,
+            nombreSesion = _uiState.value.nombreSesion,
             nombreCompleto = nombreCompleto,
             tienePerfil = tienePerfil,
             curso = curso,
