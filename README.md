@@ -4,7 +4,7 @@ Aplicación Android en **Kotlin y Jetpack Compose** para la Escuela Escritora Ma
 
 - **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
 - **Evaluación:** Evaluación Final Transversal (EFT)
-- **Versión:** 2.0.1 (`versionCode` 3)
+- **Versión:** 2.0.2 (`versionCode` 4)
 - **Plataforma:** Android 8.0 (API 26) o superior
 
 ---
@@ -145,7 +145,8 @@ La misma función (`estadoRendimiento`) se usa en las vistas del docente y del a
 - **Backend: tres microservicios independientes.**
   - Usan Spring Boot 3.3.5 y Java 17, y cada uno es dueño de su base MySQL 8.4.
   - Están organizados en capas: `controller`, `service`, `repository`, `model`, `dto` y `exception`.
-  - No se llaman entre sí; la app combina sus datos.
+  - La app combina sus datos. La única llamada entre servicios es de `ms-resultados` a `ms-usuarios`, para comprobar el vínculo de un apoderado.
+  - Cada servicio aplica los permisos del rol que la app envía en las cabeceras de la sesión (ver [Permisos en el backend](#permisos-en-el-backend)).
   - En `ms-usuarios`, `Usuario` también es una clase abstracta con una subclase por rol (herencia `SINGLE_TABLE`). Las contraseñas se guardan con BCrypt.
 
 ## Almacenamiento local y externo
@@ -178,6 +179,32 @@ En **Ciencias Naturales**, el botón **Material de aprendizaje** abre una foto a
 | `ms-resultados` | 9081 | `resultadosdb` (`localhost:3307`) | `http://10.0.2.2:9081/` | Resultados y regla de aprobación. |
 | `ms-contenidos` | 9082 | `contenidosdb` (`localhost:3308`) | `http://10.0.2.2:9082/` | Objetivos de aprendizaje y actividades. |
 | `ms-usuarios` | 9083 | `usuariosdb` (`localhost:3309`) | `http://10.0.2.2:9083/` | Usuarios, roles, login, recuperación y vínculos de apoderados. |
+
+### Permisos en el backend
+
+Ocultar pantallas en la app no basta: cada microservicio revisa también quién llama.
+
+- **Cabeceras de la sesión.** La app agrega `X-Usuario-Id` y `X-Rol` de la sesión abierta a cada solicitud, con el interceptor de OkHttp `CabecerasSesionInterceptor`.
+- **Revisión en cada servicio.** Un `HandlerInterceptor` en el paquete `seguridad` revisa cada solicitud y aplica las reglas de `ReglasAcceso`.
+- **Respuestas de error.** Sin cabeceras, el servicio responde **401** "Falta identificar al usuario". Si el rol no permite la operación, responde **403** con el motivo, en el mismo formato `{status, mensaje}`.
+- **Rutas públicas.** Solo son públicos el registro, el login y la recuperación de contraseña (`/api/auth/**`).
+
+| Servicio | Operación | UTP | Docente | Estudiante | Apoderado |
+|---|---|:-:|:-:|:-:|:-:|
+| `ms-contenidos` | Leer objetivos y actividades | ✓ | ✓ | ✓ | ✓ |
+| `ms-contenidos` | Crear, editar, autorizar o eliminar objetivos y actividades | ✓ | — | — | — |
+| `ms-resultados` | Listar resultados y ver la aprobación de un estudiante | ✓ | ✓ | Solo los propios | Solo de un estudiante vinculado y aprobado |
+| `ms-resultados` | Registrar un resultado | — | — | Solo a su nombre | — |
+| `ms-resultados` | Obtener, editar o eliminar un resultado por id | ✓ | ✓ | — | — |
+| `ms-usuarios` | Registro, login y recuperación | Público | Público | Público | Público |
+| `ms-usuarios` | Listar, crear, desactivar y reactivar cuentas | ✓ | — | — | — |
+| `ms-usuarios` | Bandeja de vínculos: listar, aprobar y rechazar | ✓ | — | — | — |
+| `ms-usuarios` | Editar su perfil y cambiar su contraseña | Solo la propia | Solo la propia | Solo la propia | Solo la propia |
+| `ms-usuarios` | Ver un usuario, y los vínculos y estudiantes de un apoderado | Cualquiera | Solo el propio | Solo el propio | Solo el propio |
+
+Para saber si un apoderado puede ver los resultados de un estudiante, `ms-resultados` pregunta a `ms-usuarios` por los estudiantes vinculados y aprobados (`GET /api/usuarios/{apoderadoId}/estudiantes`). Es la única llamada entre servicios: los vínculos son datos de `ms-usuarios`, y copiarlos a otra base los desincronizaría. La URL se configura con `mpaz.usuarios.url`. Si `ms-usuarios` no responde, la consulta del apoderado devuelve **503** con un mensaje claro.
+
+Sin token, las cabeceras no prueban la identidad del usuario. Es un límite declarado del MVP, y el paso siguiente sería firmar la sesión con JWT.
 
 La lista completa de endpoints, con métodos, códigos de respuesta, reglas y ejemplos `curl`, está en **[backend/README.md](backend/README.md)**. Las URL de la app están en `android-app/app/src/main/java/cl/duoc/mpazpro/data/remote/RetrofitClient.kt`. En el emulador, `10.0.2.2` apunta al computador anfitrión. En un teléfono físico, cambia esa dirección por la IP del computador y recompila.
 
@@ -224,10 +251,11 @@ cd backend/ms-contenidos && ./mvnw spring-boot:run
 cd backend/ms-usuarios && ./mvnw spring-boot:run
 ```
 
-Con la base vacía, `ms-usuarios` crea los [usuarios de prueba](#usuarios-de-prueba). Para comprobar que los tres responden:
+Con la base vacía, `ms-usuarios` crea los [usuarios de prueba](#usuarios-de-prueba). Para comprobar que los tres responden, consulta como UTP (los servicios exigen las cabeceras de identidad):
 
 ```bash
-curl -s localhost:9081/api/resultados && curl -s localhost:9082/api/objetivos && curl -s localhost:9083/api/usuarios
+UTP=(-H 'X-Usuario-Id: 3' -H 'X-Rol: UTP')
+curl -s "${UTP[@]}" localhost:9081/api/resultados && curl -s "${UTP[@]}" localhost:9082/api/objetivos && curl -s "${UTP[@]}" localhost:9083/api/usuarios
 ```
 
 Sin Docker, cada servicio también arranca con H2 si agregas `-Dspring-boot.run.profiles=h2`.
@@ -301,7 +329,7 @@ Detén los servicios con `Ctrl+C` en cada terminal. `docker compose down -v` bor
 
 ## Pruebas y cobertura
 
-**App Android:** 339 pruebas unitarias, todas aprobadas. Usan JUnit 4 y 5, Kotest, MockK y kotlinx-coroutines-test, con los servidores simulados.
+**App Android:** 344 pruebas unitarias, todas aprobadas. Usan JUnit 4 y 5, Kotest, MockK y kotlinx-coroutines-test, con los servidores simulados.
 
 ```bash
 cd android-app
@@ -312,7 +340,7 @@ cd android-app
 
 | Paquete | Pruebas | Cobertura de líneas | Cobertura de instrucciones |
 |---|---:|---:|---:|
-| `data.repository` | 72 | 92,6 % | 90,9 % |
+| `data.repository` | 74 | 92,7 % | 90,9 % |
 | `domain.usuario` | 13 | 100 % | 98,8 % |
 | `viewmodel.auth` | 48 | 99,4 % | 94,8 % |
 | `viewmodel.apoderado` | 19 | 100 % | 87,7 % |
@@ -325,7 +353,7 @@ Los paquetes de lógica (`viewmodel`, `data.repository` y `domain.usuario`) supe
 - Pruebas: `android-app/app/build/reports/tests/testDebugUnitTest/index.html`
 - Cobertura: `android-app/app/build/reports/coverage/test/debug/index.html`
 
-**Backend:** 69 pruebas JUnit 5 y Mockito, todas aprobadas: 12 en `ms-resultados`, 11 en `ms-contenidos` y 46 en `ms-usuarios`.
+**Backend:** 167 pruebas JUnit 5 y Mockito, todas aprobadas: 45 en `ms-resultados`, 41 en `ms-contenidos` y 81 en `ms-usuarios`. Incluyen las reglas de permisos de cada servicio (casos permitidos y rechazados) y pruebas HTTP con MockMvc de las respuestas 401, 403 y 503.
 
 ```bash
 (cd backend/ms-resultados && ./mvnw test)
@@ -335,7 +363,7 @@ Los paquetes de lógica (`viewmodel`, `data.repository` y `domain.usuario`) supe
 
 Evidencias en `docs/capturas/`:
 
-- [Resumen de las 339 pruebas](docs/capturas/test-resultados-339.jpg)
+- [Resumen de las 344 pruebas](docs/capturas/test-resultados-344.jpg)
 - Cobertura JaCoCo:
   - [total](docs/capturas/jacoco-total.jpg)
   - [`data.repository`](docs/capturas/jacoco-data-repository.jpg)
@@ -348,7 +376,7 @@ Evidencias en `docs/capturas/`:
 
 ## APK firmado y almacén de claves
 
-- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.1.
+- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.2.
 - **Almacén de claves:** `android-app/keystore/mpaz-release.jks`, alias `mpaz`. `signingConfigs` en `android-app/app/build.gradle.kts` lo usa en la variante `release`.
 - **Certificado:** `CN=Miguel Pasten, OU=Informatica, O=Duoc UC, L=Santiago, ST=RM, C=CL`, SHA-256 `f04a4d29898edc6623cd364eeb68a025fa1730839aa6699c783545fbc2e24dfa`, firma con APK Signature Scheme v2.
 - Verificación: [apksigner](docs/capturas/apk-firmado-apksigner.txt) y [keytool](docs/capturas/keystore-jks-keytool.txt).
@@ -427,7 +455,7 @@ acad-MPAZ-PRO-2-App/
 Limitaciones del MVP:
 
 - La app evalúa a un único estudiante de ejemplo (id 1). La asignación de OA y los parámetros se guardan en el dispositivo del docente.
-- No hay token de sesión (JWT): el login devuelve el usuario y la app aplica los permisos por rol.
+- No hay token de sesión (JWT). Los servicios aplican los permisos según las cabeceras `X-Usuario-Id` y `X-Rol` que envía la app, pero sin firma no prueban la identidad del usuario.
 - El código de recuperación se muestra en la app porque no hay servidor de correo.
 - El material de aprendizaje solo existe para Ciencias Naturales.
 - La lectura en voz alta depende de que el motor TTS en español esté instalado.
