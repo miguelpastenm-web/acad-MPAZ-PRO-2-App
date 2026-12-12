@@ -52,6 +52,8 @@ class ResultadosRemoteRepository(
 
     private fun mensajeHttp(codigo: Int): String = when (codigo) {
         400 -> "El servidor rechazo los datos (400). Revisa los valores ingresados."
+        401 -> "Falta identificar al usuario (401). Vuelve a iniciar sesión."
+        403 -> "No tienes permiso para esta acción (403)."
         404 -> "El resultado no existe en el servidor (404)."
         else -> "Error del servidor ($codigo)."
     }

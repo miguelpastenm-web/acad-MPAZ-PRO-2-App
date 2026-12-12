@@ -69,6 +69,14 @@ class ResultadosRemoteRepositoryTest : FunSpec({
         resultadoLlamada.exceptionOrNull()?.message shouldContain "404"
     }
 
+    test("informa cuando el servidor rechaza la identidad (401) o el permiso (403)") {
+        coEvery { api.listar(2, null) } returns respuestaFallida<List<ResultadoDto>>(403)
+        coEvery { api.listar(null, null) } returns respuestaFallida<List<ResultadoDto>>(401)
+
+        repository.listar(estudianteId = 2).exceptionOrNull()?.message shouldBe "No tienes permiso para esta acción (403)."
+        repository.listar().exceptionOrNull()?.message shouldBe "Falta identificar al usuario (401). Vuelve a iniciar sesión."
+    }
+
     test("actualizar envia el id y el cuerpo a la API y devuelve el resultado") {
         coEvery { api.actualizar(1, resultado) } returns respuestaExitosa(resultado)
 

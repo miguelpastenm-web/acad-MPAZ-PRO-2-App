@@ -1,5 +1,6 @@
 package cl.duoc.mpazpro.data.remote
 
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -15,8 +16,14 @@ object RetrofitClient {
 
     private const val URL_DOG_CEO = "https://dog.ceo/"
 
-    private fun crear(baseUrl: String): Retrofit = Retrofit.Builder()
+    /** Cliente HTTP de los microservicios: envía la identidad de la sesión en cada petición. */
+    private val clienteConSesion: OkHttpClient by lazy {
+        OkHttpClient.Builder().addInterceptor(CabecerasSesionInterceptor()).build()
+    }
+
+    private fun crear(baseUrl: String, conSesion: Boolean = true): Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)
+        .apply { if (conSesion) client(clienteConSesion) }
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
@@ -29,5 +36,6 @@ object RetrofitClient {
     /** ms-usuarios (puerto 9083) */
     val usuarios: Retrofit by lazy { crear(URL_USUARIOS) }
 
-    val dogCeo: Retrofit by lazy { crear(URL_DOG_CEO) }
+    /** API externa: no recibe datos de la sesión. */
+    val dogCeo: Retrofit by lazy { crear(URL_DOG_CEO, conSesion = false) }
 }

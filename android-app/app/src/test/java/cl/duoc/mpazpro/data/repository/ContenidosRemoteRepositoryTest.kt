@@ -129,6 +129,17 @@ class ContenidosRemoteRepositoryTest {
     }
 
     @Test
+    fun informaLosPermisosQueRechazaElServidor() = runBlocking {
+        responder(403, """{"status":403,"mensaje":"Solo la UTP puede modificar el catálogo de objetivos y actividades"}""")
+        assertEquals(
+            "Solo la UTP puede modificar el catálogo de objetivos y actividades (HTTP 403)",
+            repository.eliminarObjetivo(17).exceptionOrNull()?.message
+        )
+        responder(401, "")
+        assertEquals("No tienes permiso para esta acción. (HTTP 401)", repository.listarObjetivos().exceptionOrNull()?.message)
+    }
+
+    @Test
     fun distingueLaFaltaDeConexionDeUnErrorHttp() = runBlocking {
         assertTrue(repository.listarObjetivos().exceptionOrNull() is ConexionContenidosException)
     }
