@@ -162,7 +162,7 @@ fun StudentHomeScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.secondary
                         )
-                        if (!uiState.tienePerfil) {
+                        if (uiState.mostrarPersonalizarPerfil) {
                             TextButton(
                                 onClick = onNavigateToProfile,
                                 contentPadding = PaddingValues(0.dp)
