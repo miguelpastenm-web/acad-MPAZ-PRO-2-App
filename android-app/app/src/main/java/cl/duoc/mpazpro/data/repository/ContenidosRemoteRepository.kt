@@ -42,6 +42,7 @@ class ContenidosRemoteRepository(
             val mensaje = when (codigo) {
                 400 -> detalle ?: "Revisa los datos ingresados."
                 404 -> detalle ?: "El contenido ya no existe en el servidor."
+                401, 403 -> detalle ?: "No tienes permiso para esta acción."
                 else -> "Error de ms-contenidos."
             }
             Result.failure(IllegalStateException("$mensaje (HTTP $codigo)"))

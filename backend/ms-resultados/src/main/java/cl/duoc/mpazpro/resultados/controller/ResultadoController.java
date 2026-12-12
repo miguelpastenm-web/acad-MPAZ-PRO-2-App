@@ -3,6 +3,9 @@ package cl.duoc.mpazpro.resultados.controller;
 import cl.duoc.mpazpro.resultados.dto.AprobacionResponse;
 import cl.duoc.mpazpro.resultados.dto.ResultadoRequest;
 import cl.duoc.mpazpro.resultados.model.Resultado;
+import cl.duoc.mpazpro.resultados.seguridad.Identidad;
+import cl.duoc.mpazpro.resultados.seguridad.PermisosInterceptor;
+import cl.duoc.mpazpro.resultados.seguridad.ReglasAcceso;
 import cl.duoc.mpazpro.resultados.service.ResultadoService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -12,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ResultadoController {
 
     private final ResultadoService service;
+    private final ReglasAcceso reglas;
 
-    public ResultadoController(ResultadoService service) {
+    public ResultadoController(ResultadoService service, ReglasAcceso reglas) {
         this.service = service;
+        this.reglas = reglas;
     }
 
     @GetMapping
@@ -47,7 +53,10 @@ public class ResultadoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Resultado crear(@Valid @RequestBody ResultadoRequest request) {
+    public Resultado crear(@Valid @RequestBody ResultadoRequest request,
+                           @RequestAttribute(name = PermisosInterceptor.ATRIBUTO_IDENTIDAD, required = false)
+                           Identidad identidad) {
+        reglas.verificarResultadoPropio(identidad, request.estudianteFicticioId());
         return service.crear(request);
     }
 

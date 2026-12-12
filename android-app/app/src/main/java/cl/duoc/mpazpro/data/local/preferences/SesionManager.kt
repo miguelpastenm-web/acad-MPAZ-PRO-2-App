@@ -7,10 +7,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import cl.duoc.mpazpro.data.remote.SesionActual
 import cl.duoc.mpazpro.domain.usuario.Rol
 import cl.duoc.mpazpro.domain.usuario.Usuario
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 /** Sesión del usuario en el dispositivo. Los ViewModels dependen de esta interfaz. */
 interface SesionStore {
@@ -35,7 +37,7 @@ class SesionManager(context: Context) : SesionStore {
         val id = prefs[ID] ?: return@map null
         val rol = Rol.desde(prefs[ROL]) ?: return@map null
         Usuario.crear(rol, id, prefs[NOMBRE].orEmpty(), prefs[APELLIDO].orEmpty(), prefs[CORREO].orEmpty())
-    }
+    }.onEach { SesionActual.actualizar(it) }
 
     override suspend fun guardar(usuario: Usuario) {
         dataStore.edit { prefs ->
@@ -45,10 +47,12 @@ class SesionManager(context: Context) : SesionStore {
             prefs[APELLIDO] = usuario.apellido
             prefs[CORREO] = usuario.correo
         }
+        SesionActual.actualizar(usuario)
     }
 
     override suspend fun cerrar() {
         dataStore.edit { it.clear() }
+        SesionActual.actualizar(null)
     }
 
     private companion object {

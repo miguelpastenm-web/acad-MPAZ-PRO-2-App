@@ -1,5 +1,8 @@
 package cl.duoc.mpazpro.resultados.exception;
 
+import cl.duoc.mpazpro.resultados.seguridad.AccesoDenegadoException;
+import cl.duoc.mpazpro.resultados.seguridad.NoIdentificadoException;
+import cl.duoc.mpazpro.resultados.seguridad.ServicioNoDisponibleException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -12,9 +15,25 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Traduce excepciones a respuestas HTTP coherentes (404 y 400). */
+/** Traduce excepciones a respuestas HTTP coherentes (400, 401, 403, 404 y 503). */
 @RestControllerAdvice
 public class ManejadorErrores {
+
+    @ExceptionHandler(NoIdentificadoException.class)
+    public ResponseEntity<Map<String, Object>> noIdentificado(NoIdentificadoException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(cuerpo(HttpStatus.UNAUTHORIZED, ex.getMessage()));
+    }
+
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<Map<String, Object>> accesoDenegado(AccesoDenegadoException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(cuerpo(HttpStatus.FORBIDDEN, ex.getMessage()));
+    }
+
+    @ExceptionHandler(ServicioNoDisponibleException.class)
+    public ResponseEntity<Map<String, Object>> servicioNoDisponible(ServicioNoDisponibleException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(cuerpo(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage()));
+    }
 
     @ExceptionHandler(RecursoNoEncontradoException.class)
     public ResponseEntity<Map<String, Object>> noEncontrado(RecursoNoEncontradoException ex) {

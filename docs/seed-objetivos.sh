@@ -11,8 +11,10 @@
 set -euo pipefail
 
 URL="${CONTENIDOS_URL:-http://localhost:9082}"
+# ms-contenidos exige identificar al usuario; solo la UTP (id 3 en los usuarios de prueba) crea el catálogo.
+UTP=(-H "X-Usuario-Id: ${UTP_ID:-3}" -H "X-Rol: UTP")
 
-existentes="$(curl -sf "$URL/api/objetivos")" || {
+existentes="$(curl -sf "${UTP[@]}" "$URL/api/objetivos")" || {
   echo "No se pudo conectar con ms-contenidos en $URL." >&2
   echo "Levanta la base (docker compose up -d) y el servicio (./mvnw spring-boot:run)." >&2
   exit 1
@@ -25,7 +27,7 @@ fi
 # crear_objetivo <asignaturaId> <codigo> <descripcion> <autorizado>  -> imprime el id creado
 crear_objetivo() {
   local id
-  id=$(curl -sf -X POST "$URL/api/objetivos" -H 'Content-Type: application/json' \
+  id=$(curl -sf -X POST "$URL/api/objetivos" "${UTP[@]}" -H 'Content-Type: application/json' \
     -d "{\"asignaturaId\":$1,\"codigoMineduc\":\"$2\",\"descripcion\":\"$3\",\"autorizado\":$4}" \
     | sed -n 's/.*"id": *\([0-9]*\).*/\1/p')
   [ -n "$id" ] || { echo "No se pudo crear el objetivo $2." >&2; exit 1; }
@@ -34,7 +36,7 @@ crear_objetivo() {
 
 # crear_actividad <oaId> <titulo> <pregunta> <correcta> <incorrecta1> <incorrecta2> <incorrecta3>
 crear_actividad() {
-  curl -sf -o /dev/null -X POST "$URL/api/actividades" -H 'Content-Type: application/json' \
+  curl -sf -o /dev/null -X POST "$URL/api/actividades" "${UTP[@]}" -H 'Content-Type: application/json' \
     -d "{\"oaId\":$1,\"titulo\":\"$2\",\"tipoDesafio\":\"opcion\",\"pregunta\":\"$3\",\"respuestaCorrecta\":\"$4\",\"alternativaIncorrecta1\":\"$5\",\"alternativaIncorrecta2\":\"$6\",\"alternativaIncorrecta3\":\"$7\"}"
 }
 

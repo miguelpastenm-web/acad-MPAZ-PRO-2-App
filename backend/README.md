@@ -18,7 +18,7 @@ Cada `controller` recibe solicitudes HTTP y valida los DTO de entrada. La capa `
 
 Cada servicio tiene su propia base MySQL, definida en `docker-compose.yml` (contenedores `mpaz-db-resultados`, `mpaz-db-contenidos` y `mpaz-db-usuarios`). Los datos viven en volúmenes de Docker, se conservan entre reinicios e Hibernate actualiza el esquema al arrancar. El perfil `h2` conserva la configuración anterior (H2 en el directorio `data/` de cada módulo y consola en `/h2-console`).
 
-Los servicios no se llaman entre sí. En resultados, `oaId` se guarda como un identificador positivo sin consultar contenidos. En contenidos, `oaId` de una actividad se comprueba contra los objetivos de su propia base.
+Los servicios no se llaman entre sí, con una sola excepción: para saber si un apoderado puede ver los resultados de un estudiante, `ms-resultados` consulta a `ms-usuarios` (`GET /api/usuarios/{apoderadoId}/estudiantes`), porque los vínculos son datos de `ms-usuarios` y copiarlos en otra base los desincronizaría. La URL se configura con `mpaz.usuarios.url` (variable `USUARIOS_URL`, por defecto `http://localhost:9083`). En resultados, `oaId` se guarda como un identificador positivo sin consultar contenidos. En contenidos, `oaId` de una actividad se comprueba contra los objetivos de su propia base.
 
 ## API REST
 
@@ -88,16 +88,37 @@ Hay cuatro roles: `UTP`, `DOCENTE`, `ESTUDIANTE` y `APODERADO`. `Usuario` es una
 
 Reglas: el correo es único y se guarda en minúscula; la contraseña tiene al menos 8 caracteres, con una letra y un número, y se guarda como hash BCrypt (dependencia `spring-security-crypto`, sin Spring Security completo). Un vínculo solo une un `APODERADO` con un `ESTUDIANTE` y el par no se repite. Solo se aprueba o rechaza una solicitud `PENDIENTE`. Mientras la UTP no la apruebe, el login del apoderado responde 401 con el mensaje "Tu cuenta está pendiente de validación por la UTP". Las cuentas de estudiantes, docentes y UTP las crea la UTP con `POST /api/usuarios`.
 
-Límites del MVP: no hay token de sesión (JWT); el login devuelve el usuario y la app guarda la sesión en el dispositivo y aplica los permisos por rol. Como no hay servidor de correo, `/api/auth/recuperar` devuelve el código en la respuesta y la app lo muestra como simulación del correo.
+Límites del MVP: no hay token de sesión (JWT); el login devuelve el usuario, la app guarda la sesión en el dispositivo y envía su id y su rol en las cabeceras de cada solicitud, y cada servicio aplica los permisos del rol (ver [Permisos por rol](#permisos-por-rol)). Como no hay servidor de correo, `/api/auth/recuperar` devuelve el código en la respuesta y la app lo muestra como simulación del correo.
 
 **Usuarios de prueba.** Si la base está vacía, el servicio crea uno por rol con la contraseña `Mpaz2026`: `estudiante@mpaz.cl` (id 1, el mismo estudiante de ejemplo de la app), `docente@mpaz.cl`, `utp@mpaz.cl` y `apoderado@mpaz.cl`, ya vinculado con el estudiante.
+
+### Permisos por rol
+
+Cada servicio revisa las solicitudes a `/api/**` con un `HandlerInterceptor` (paquete `seguridad`). La app envía en cada solicitud las cabeceras `X-Usuario-Id` y `X-Rol` de la sesión abierta. Sin ellas, la respuesta es **401** "Falta identificar al usuario". Si el rol no permite la operación, la respuesta es **403** con un mensaje que dice por qué. Solo `/api/auth/**` es público.
+
+| Servicio | Operación | UTP | Docente | Estudiante | Apoderado |
+|---|---|:-:|:-:|:-:|:-:|
+| `ms-contenidos` | Leer objetivos y actividades (GET) | ✓ | ✓ | ✓ | ✓ |
+| `ms-contenidos` | Crear, editar, autorizar o eliminar objetivos y actividades | ✓ | — | — | — |
+| `ms-resultados` | Listar resultados y ver la aprobación de un estudiante | ✓ | ✓ | Solo los propios | Solo de un estudiante vinculado y aprobado |
+| `ms-resultados` | Registrar un resultado (POST) | — | — | Solo a su nombre | — |
+| `ms-resultados` | Obtener, editar o eliminar un resultado por id | ✓ | ✓ | — | — |
+| `ms-usuarios` | Registro, login y recuperación (`/api/auth/**`) | Público | Público | Público | Público |
+| `ms-usuarios` | Listar, crear, desactivar y reactivar cuentas | ✓ | — | — | — |
+| `ms-usuarios` | Bandeja de vínculos: listar, aprobar, rechazar, eliminar y crear vínculos directos | ✓ | — | — | — |
+| `ms-usuarios` | Editar su perfil y cambiar su contraseña | Solo la propia | Solo la propia | Solo la propia | Solo la propia |
+| `ms-usuarios` | Ver un usuario, y los vínculos y estudiantes de un apoderado | Cualquiera | Solo el propio | Solo el propio | Solo el propio |
+
+Para comprobar el vínculo de un apoderado, `ms-resultados` consulta a `ms-usuarios` reenviando la identidad del apoderado. Si `ms-usuarios` no responde, la respuesta es **503**. Sin token, las cabeceras no prueban quién es el usuario: es un límite declarado del MVP, y el paso siguiente sería firmar la sesión con JWT.
 
 ### Errores
 
 - **400** si el cuerpo JSON es ilegible, falla una validación del DTO o se infringe una regla de negocio.
 - **404** si el recurso identificado en la ruta no existe al consultar, actualizar o eliminar.
-- **401** (solo `ms-usuarios`) si el correo o la contraseña no coinciden, o la cuenta está desactivada.
+- **401** si faltan las cabeceras `X-Usuario-Id` y `X-Rol` (o no son válidas) y, en `ms-usuarios`, si el correo o la contraseña no coinciden o la cuenta está desactivada.
+- **403** si el rol no permite la operación.
 - **409** (solo `ms-usuarios`) si el correo ya está registrado o el vínculo ya existe.
+- **503** (solo `ms-resultados`) si `ms-usuarios` no responde al verificar el vínculo de un apoderado.
 
 Los manejadores devuelven los campos `status` y `mensaje`. Los errores de validación del DTO incluyen además el mapa `errores` por campo. Una eliminación exitosa responde **204** sin cuerpo.
 
@@ -218,29 +239,49 @@ Además elimina los volúmenes (`resultados-data`, `contenidos-data` y `usuarios
 
 ### Probar los endpoints
 
-Con las bases y ambos servicios en marcha, crea un objetivo y sustituye `OA_ID=1` por el `id` devuelto (también si ya había registros en la base). Usa ese valor para crear y filtrar la actividad y el resultado:
+Salvo `/api/auth/**`, cada solicitud debe identificar al usuario con las cabeceras `X-Usuario-Id` y `X-Rol` (ver [Permisos por rol](#permisos-por-rol)). Los ejemplos usan los usuarios de prueba: UTP id 3, estudiante id 1 y apoderado id 4.
 
 ```bash
-curl -i -X POST http://localhost:9082/api/objetivos \
+UTP=(-H 'X-Usuario-Id: 3' -H 'X-Rol: UTP')
+ESTUDIANTE=(-H 'X-Usuario-Id: 1' -H 'X-Rol: ESTUDIANTE')
+APODERADO=(-H 'X-Usuario-Id: 4' -H 'X-Rol: APODERADO')
+```
+
+Con las bases y los servicios en marcha, crea un objetivo como UTP y sustituye `OA_ID=1` por el `id` devuelto (también si ya había registros en la base). Usa ese valor para crear y filtrar la actividad y el resultado:
+
+```bash
+curl -i -X POST http://localhost:9082/api/objetivos "${UTP[@]}" \
   -H 'Content-Type: application/json' \
   -d '{"asignaturaId":1,"codigoMineduc":"LE02 OA 01","descripcion":"Leer palabras","autorizado":true}'
 
 OA_ID=1
-curl -i -X POST http://localhost:9082/api/actividades \
+curl -i -X POST http://localhost:9082/api/actividades "${UTP[@]}" \
   -H 'Content-Type: application/json' \
   -d "{\"oaId\":$OA_ID,\"titulo\":\"Lectura\",\"tipoDesafio\":\"opcion\",\"pregunta\":\"¿Qué palabra ves?\",\"respuestaCorrecta\":\"casa\"}"
 
-curl -i -X POST http://localhost:9081/api/resultados \
+curl -i -X POST http://localhost:9081/api/resultados "${ESTUDIANTE[@]}" \
   -H 'Content-Type: application/json' \
   -d "{\"estudianteFicticioId\":1,\"oaId\":$OA_ID,\"puntaje\":80,\"intentosUsados\":1,\"fechaRegistro\":1700000000000}"
 
-curl -i "http://localhost:9082/api/objetivos/$OA_ID"
-curl -i "http://localhost:9082/api/actividades?oaId=$OA_ID"
-curl -i "http://localhost:9081/api/resultados?estudianteId=1"
-curl -i -X DELETE "http://localhost:9082/api/objetivos/$OA_ID"
+curl -i "http://localhost:9082/api/objetivos/$OA_ID" "${ESTUDIANTE[@]}"
+curl -i "http://localhost:9082/api/actividades?oaId=$OA_ID" "${ESTUDIANTE[@]}"
+curl -i "http://localhost:9081/api/resultados?estudianteId=1" "${APODERADO[@]}"
+curl -i -X DELETE "http://localhost:9082/api/objetivos/$OA_ID" "${UTP[@]}"
 ```
 
 Las creaciones deben responder 201 y las consultas 200. El último comando comprueba que el objetivo todavía tiene una actividad asociada y debe responder 400.
+
+Para ver los permisos en acción:
+
+```bash
+curl -i http://localhost:9082/api/objetivos
+curl -i -X POST http://localhost:9082/api/objetivos "${ESTUDIANTE[@]}" \
+  -H 'Content-Type: application/json' \
+  -d '{"asignaturaId":1,"codigoMineduc":"LE02 OA 09","descripcion":"Prueba","autorizado":true}'
+curl -i "http://localhost:9081/api/resultados?estudianteId=2" "${APODERADO[@]}"
+```
+
+El primero responde 401 ("Falta identificar al usuario"), el segundo 403 ("Solo la UTP puede modificar el catálogo…") y el tercero 403 ("Ese estudiante no está vinculado a tu cuenta").
 
 Para `ms-usuarios`, con los usuarios de prueba:
 
@@ -253,10 +294,10 @@ curl -i -X POST http://localhost:9083/api/auth/registro \
   -H 'Content-Type: application/json' \
   -d '{"nombre":"Luis","apellido":"Paz","correo":"luis@mpaz.cl","password":"clave1234","rol":"APODERADO","correoEstudiante":"estudiante@mpaz.cl"}'
 
-curl -i "http://localhost:9083/api/vinculos?estado=PENDIENTE"
+curl -i "http://localhost:9083/api/vinculos?estado=PENDIENTE" "${UTP[@]}"
 ```
 
-El login responde 200 con los permisos de la UTP, el registro 201 y la bandeja muestra la solicitud del nuevo apoderado. Antes de aprobarla, el login de `luis@mpaz.cl` responde 401; después de `curl -i -X PUT http://localhost:9083/api/vinculos/{id}/aprobar`, responde 200.
+El login responde 200 con los permisos de la UTP, el registro 201 y la bandeja muestra la solicitud del nuevo apoderado. Antes de aprobarla, el login de `luis@mpaz.cl` responde 401; después de `curl -i -X PUT http://localhost:9083/api/vinculos/{id}/aprobar "${UTP[@]}"`, responde 200.
 
 ### Ejecutar los tests
 
@@ -275,5 +316,7 @@ Desde el emulador de Android Studio, `10.0.2.2` apunta al equipo anfitrión dond
 - Resultados · `http://10.0.2.2:9081/`
 - Contenidos · `http://10.0.2.2:9082/`
 - Usuarios · `http://10.0.2.2:9083/`
+
+La app agrega las cabeceras `X-Usuario-Id` y `X-Rol` de la sesión con un interceptor de OkHttp (`CabecerasSesionInterceptor`).
 
 El manifiesto Android debe declarar el permiso `android.permission.INTERNET`. Para desarrollo local, la configuración de red de la app debe permitir HTTP sin cifrar hacia el backend, por ejemplo, con `android:usesCleartextTraffic="true"` en el manifiesto de depuración.
