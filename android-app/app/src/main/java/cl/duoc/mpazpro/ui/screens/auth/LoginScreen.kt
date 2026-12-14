@@ -1,5 +1,6 @@
 package cl.duoc.mpazpro.ui.screens.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,8 @@ import cl.duoc.mpazpro.ui.theme.AzulInstitucional
 import cl.duoc.mpazpro.ui.theme.AzulPrincipal
 import cl.duoc.mpazpro.ui.theme.FondoInstitucional
 import cl.duoc.mpazpro.viewmodel.auth.AuthViewModel
+import androidx.compose.ui.res.painterResource
+import cl.duoc.mpazpro.R
 
 /**
  * Inicio de sesión con correo y contraseña de ms-usuarios. Reemplaza a la antigua
@@ -192,7 +195,11 @@ private fun EncabezadoInstitucional() {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(top = 30.dp)
         ) {
-            Text(text = "📖", fontSize = 64.sp)
+            Image(
+                painter = painterResource(id = R.drawable.logo_mpaz),
+                contentDescription = "Logo de MPAZ PRO",
+                modifier = Modifier.size(88.dp)
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "MPAZ PRO 2.0",

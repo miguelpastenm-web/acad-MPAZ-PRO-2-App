@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Logo de MPAZ PRO para usar dentro de la app (pantalla de inicio de sesión). -->
+    <path android:fillColor="#2258A2" android:pathData="M26,0 H82 A26,26 0 0 1 108,26 V82 A26,26 0 0 1 82,108 H26 A26,26 0 0 1 0,82 V26 A26,26 0 0 1 26,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M28,46 C36,41 46,42 53,47 L53,78 C46,73 36,72 28,77 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M80,46 C72,41 62,42 55,47 L55,78 C62,73 72,72 80,77 Z" />
+        <path android:strokeColor="#2258A2" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M33,53 C38,51 43,51 48,54 M33,59 C38,57 43,57 48,60 M33,65 C38,63 43,63 48,66 M60,54 C65,51 70,51 75,53 M60,60 C65,57 70,57 75,59" />
+        <path android:fillColor="#F5B731" android:pathData="M54,25 L56.6,31.4 L63.5,31.9 L58.2,36.3 L59.9,43 L54,39.4 L48.1,43 L49.8,36.3 L44.5,31.9 L51.4,31.4 Z" />
+</vector>
