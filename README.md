@@ -4,7 +4,7 @@ Aplicación Android en **Kotlin y Jetpack Compose** para la Escuela Escritora Ma
 
 - **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
 - **Evaluación:** Evaluación Final Transversal (EFT)
-- **Versión:** 2.0.2 (`versionCode` 4)
+- **Versión:** 2.0.3 (`versionCode` 5)
 - **Plataforma:** Android 8.0 (API 26) o superior
 
 ---
@@ -23,10 +23,11 @@ Aplicación Android en **Kotlin y Jetpack Compose** para la Escuela Escritora Ma
 10. [Usuarios de prueba](#usuarios-de-prueba)
 11. [Pruebas y cobertura](#pruebas-y-cobertura)
 12. [APK firmado y almacén de claves](#apk-firmado-y-almacén-de-claves)
-13. [Capturas](#capturas)
-14. [Estructura del repositorio](#estructura-del-repositorio)
-15. [Limitaciones y mejoras](#limitaciones-y-mejoras)
-16. [Autoría](#autoría)
+13. [Identidad visual](#identidad-visual)
+14. [Capturas](#capturas)
+15. [Estructura del repositorio](#estructura-del-repositorio)
+16. [Limitaciones y mejoras](#limitaciones-y-mejoras)
+17. [Autoría](#autoría)
 
 ---
 
@@ -376,7 +377,7 @@ Evidencias en `docs/capturas/`:
 
 ## APK firmado y almacén de claves
 
-- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.2.
+- **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.3.
 - **Almacén de claves:** `android-app/keystore/mpaz-release.jks`, alias `mpaz`. `signingConfigs` en `android-app/app/build.gradle.kts` lo usa en la variante `release`.
 - **Certificado:** `CN=Miguel Pasten, OU=Informatica, O=Duoc UC, L=Santiago, ST=RM, C=CL`, SHA-256 `f04a4d29898edc6623cd364eeb68a025fa1730839aa6699c783545fbc2e24dfa`, firma con APK Signature Scheme v2.
 - Verificación: [apksigner](docs/capturas/apk-firmado-apksigner.txt) y [keytool](docs/capturas/keystore-jks-keytool.txt).
@@ -394,13 +395,27 @@ apksigner verify --verbose --print-certs release/mpaz-pro-release.apk
 keytool -list -v -keystore android-app/keystore/mpaz-release.jks
 ```
 
+## Identidad visual
+
+La app tiene nombre, ícono y logo propios en lugar de los de plantilla.
+
+- **Nombre:** `MPAZ PRO` (`app_name` en `res/values/strings.xml`), el mismo que usan el login, el informe JSON y esta documentación.
+- **Ícono:** un libro abierto (lectura y escritura, por la Escritora Marcela Paz) con una estrella amarilla (el logro de los Objetivos de Aprendizaje).
+- **Colores:** fondo `#2258A2` (`AzulPrincipal` del tema), libro blanco y acento `#F5B731`. Son los mismos azules del tema Material 3 de la app, así que el ícono y las pantallas se ven como una sola marca.
+- **Ícono adaptativo:** `mipmap-anydpi/ic_launcher.xml` y `ic_launcher_round.xml` combinan `drawable/ic_launcher_background.xml` y `drawable/ic_launcher_foreground.xml`. El dibujo queda dentro de la zona segura de 66 dp, así que se ve completo con cualquier forma de máscara (círculo, cuadrado redondeado, gota). Como `minSdk` es 26, todos los dispositivos usan el ícono vectorial y no hacen falta PNG por densidad.
+- **Ícono temático:** `drawable/ic_launcher_monochrome.xml` es la versión de un color que Android 13 o superior usa cuando se activan los íconos temáticos.
+- **Logo dentro de la app:** `drawable/logo_mpaz.xml` se muestra en el encabezado del inicio de sesión.
+
+Capturas: [ícono en el launcher](docs/capturas/app-00-icono-launcher.png) y [logo en el login](docs/capturas/app-01-inicio.png).
+
 ## Capturas
 
 Las capturas son del emulador Pixel 8, con los tres servicios sobre MySQL en Docker.
 
 **Flujo pedagógico (UTP → docente → estudiante):**
 
-- [app-01 · login](docs/capturas/app-01-inicio.png)
+- [app-00 · ícono en el launcher](docs/capturas/app-00-icono-launcher.png)
+- [app-01 · login con el logo](docs/capturas/app-01-inicio.png)
 - [app-02 · objetivos de la UTP](docs/capturas/app-02-utp-objetivos.png)
 - [app-03 · el docente asigna los OA](docs/capturas/app-03-docente-objetivos.png)
 - [app-04 · parámetros de evaluación](docs/capturas/app-04-docente-parametros.png)
