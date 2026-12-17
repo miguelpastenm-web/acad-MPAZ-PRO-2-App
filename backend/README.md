@@ -1,6 +1,6 @@
 # MPAZ PRO 2.0 · Backend
 
-Backend de la app Android **MPAZ PRO 2.0**, ubicado en la carpeta `backend/` del repositorio [MPAZ-PRO-2-App](../README.md) (DSY1105, Desarrollo de Aplicaciones Móviles).
+Backend de la app Android **MPAZ PRO 2.0**, ubicado en la carpeta `backend/` del repositorio [MPAZ-PRO-2-App](../README.md).
 
 **Integrantes** · Miguel Pasten Medina y Fabián Aguilar
 

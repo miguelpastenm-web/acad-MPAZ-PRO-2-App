@@ -2,8 +2,7 @@
 
 Aplicación Android en **Kotlin y Jetpack Compose** para la Escuela Escritora Marcela Paz (San Bernardo). Apoya las actividades didácticas y el seguimiento de resultados por Objetivo de Aprendizaje (OA) en Segundo Básico. La app se conecta a tres microservicios Spring Boot que guardan sus datos en MySQL (Docker).
 
-- **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
-- **Evaluación:** Evaluación Final Transversal (EFT)
+- **Origen:** proyecto universitario en equipo
 - **Versión:** 2.0.3 (`versionCode` 5)
 - **Plataforma:** Android 8.0 (API 26) o superior
 
@@ -379,7 +378,7 @@ Evidencias en `docs/capturas/`:
 
 - **APK release firmado:** [`release/mpaz-pro-release.apk`](release/mpaz-pro-release.apk), versión 2.0.3.
 - **Almacén de claves:** `android-app/keystore/mpaz-release.jks`, alias `mpaz`. `signingConfigs` en `android-app/app/build.gradle.kts` lo usa en la variante `release`.
-- **Certificado:** `CN=Miguel Pasten, OU=Informatica, O=Duoc UC, L=Santiago, ST=RM, C=CL`, SHA-256 `f04a4d29898edc6623cd364eeb68a025fa1730839aa6699c783545fbc2e24dfa`, firma con APK Signature Scheme v2.
+- **Certificado:** SHA-256 `f04a4d29898edc6623cd364eeb68a025fa1730839aa6699c783545fbc2e24dfa`, firma con APK Signature Scheme v2.
 - Verificación: [apksigner](docs/capturas/apk-firmado-apksigner.txt) y [keytool](docs/capturas/keystore-jks-keytool.txt).
 
 El almacén y sus claves se versionan porque la entrega académica lo exige. En un proyecto real se mantienen fuera del repositorio.
@@ -493,4 +492,3 @@ Mejoras posibles:
   - Documentación inicial del backend.
 
   Sus commits se conservan en el historial (`git shortlog -sne`).
-- **Planificación:** [Tablero Trello MPAZ PRO DSY1105](https://trello.com/b/M2z1OkvY/mpaz-pro-dsy1105).
